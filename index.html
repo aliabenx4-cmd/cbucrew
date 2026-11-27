@@ -1,0 +1,3886 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title id="docTitle">Program Jadwal Pengemudi Bis CBU - Desember 2026 (Multi-Periode & Arsip Lintas Tahun)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    /* Custom scrollbar untuk tabel matriks yang lebar */
+    .matrix-scroll::-webkit-scrollbar {
+      height: 10px;
+      width: 10px;
+    }
+    .matrix-scroll::-webkit-scrollbar-track {
+      background: #f1f5f9;
+      border-radius: 6px;
+    }
+    .matrix-scroll::-webkit-scrollbar-thumb {
+      background: #94a3b8;
+      border-radius: 6px;
+    }
+    .matrix-scroll::-webkit-scrollbar-thumb:hover {
+      background: #64748b;
+    }
+
+    /* Sticky kolom & header agar tetap terlihat saat digeser horizontal/vertikal */
+    .sticky-col-no {
+      position: sticky;
+      left: 0;
+      z-index: 20;
+    }
+    .sticky-col-group {
+      position: sticky;
+      left: 40px;
+      z-index: 20;
+    }
+    .sticky-col-driver {
+      position: sticky;
+      left: 195px;
+      z-index: 20;
+    }
+    .sticky-col-toggle {
+      position: sticky;
+      left: 355px;
+      z-index: 20;
+    }
+    .sticky-col-timer {
+      position: sticky;
+      left: 448px;
+      z-index: 20;
+      box-shadow: 4px 0 8px -2px rgba(15, 23, 42, 0.08);
+    }
+
+    /* Animasi pulse halus untuk alert pelanggaran jadwal */
+    @keyframes pulseBorder {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.35); }
+      50% { box-shadow: 0 0 0 4px rgba(239, 68, 68, 0.15); }
+    }
+    .alert-pulse {
+      animation: pulseBorder 2s infinite;
+    }
+
+    /* Print optimization */
+    @media print {
+      .no-print { display: none !important; }
+      body { background: white !important; }
+      .matrix-scroll { overflow: visible !important; max-height: none !important; }
+      .sticky-col-no, .sticky-col-group, .sticky-col-driver, .sticky-col-toggle, .sticky-col-timer {
+        position: static !important;
+        box-shadow: none !important;
+      }
+    }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 font-sans antialiased min-h-screen flex flex-col">
+
+  <!-- Toast Notification Container -->
+  <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Top Header Bar -->
+  <header class="bg-slate-900 text-white shadow-lg border-b border-slate-800 sticky top-0 z-40">
+    <div class="max-w-[1600px] mx-auto px-4 sm:px-6 py-3.5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-11 h-11 rounded-xl bg-blue-600 flex items-center justify-center shadow-inner shrink-0">
+          <!-- Bus SVG Icon -->
+          <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M8 6v6m8-6v6M4 10h16M5 18h14a1 1 0 001-1V7a3 3 0 00-3-3H7a3 3 0 00-3 3v10a1 1 0 001 1zm1 0v2m12-2v2M7 14h.01M17 14h.01" />
+          </svg>
+        </div>
+        <div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <h1 class="text-base sm:text-xl font-extrabold tracking-tight text-white">
+              PROGRAM JADWAL PENGEMUDI BIS CBU
+            </h1>
+            <button
+              onclick="openPeriodModal()"
+              title="Klik untuk mengedit Nama Bulan & Tahun Jadwal"
+              class="group inline-flex items-center gap-1.5 px-3 py-0.5 text-xs font-extrabold uppercase tracking-wider bg-amber-500/20 hover:bg-amber-500/35 text-amber-300 border border-amber-400/40 rounded-full transition cursor-pointer"
+            >
+              <span id="headerPeriodBadge">Desember 2026</span>
+              <span class="text-[11px] opacity-80 group-hover:opacity-100">✏️ Edit Bulan/Tahun</span>
+            </button>
+          </div>
+          <p class="text-xs text-slate-400 mt-0.5">
+            Sistem <strong>2 Bis 3 Orang</strong> • 8 Grup (16 Armada &amp; 24 Pengemudi) • Kontrol ON/OFF &amp; Tanggal Tidak Operasi Armada
+          </p>
+        </div>
+      </div>
+
+      <!-- Kontrol Periode Bulan/Tahun, Tanggal Simulasi & Jam Live -->
+      <div class="flex flex-wrap items-center gap-2 no-print">
+        <!-- Quick Edit Bulan & Tahun -->
+        <button
+          onclick="openPeriodModal()"
+          class="bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs rounded-xl px-3 py-2 shadow-sm transition flex items-center gap-1.5 cursor-pointer"
+          title="Ubah Bulan dan Tahun Jadwal (otomatis menyesuaikan jumlah hari 28/29/30/31 dan nama hari)"
+        >
+          <span>🗓️</span>
+          <span>Edit Bulan &amp; Tahun</span>
+        </button>
+
+        <!-- Tanggal Aktif Cek Jadwal -->
+        <div class="bg-slate-800/90 border border-slate-700 rounded-xl px-3 py-1.5 flex items-center gap-2">
+          <span class="text-xs text-slate-400 font-medium">Tanggal Aktif:</span>
+          <button onclick="changeActiveDay(-1)" title="Hari Sebelumnya" class="p-1 rounded-lg bg-slate-700 hover:bg-slate-600 text-white transition">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+          </button>
+          <select id="activeDaySelect" onchange="setActiveDay(this.value)" class="bg-slate-900 text-amber-300 font-bold text-sm rounded-lg px-2.5 py-1 border border-slate-600 focus:outline-none focus:border-blue-500 cursor-pointer">
+            <!-- Diisi otomatis via JS sesuai bulan & tahun aktif -->
+          </select>
+          <button onclick="changeActiveDay(1)" title="Hari Berikutnya" class="p-1 rounded-lg bg-slate-700 hover:bg-slate-600 text-white transition">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+          </button>
+        </div>
+
+        <div class="bg-slate-800/90 border border-slate-700 rounded-xl px-3 py-1.5 flex items-center gap-2">
+          <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
+          <span id="liveClock" class="font-mono text-xs sm:text-sm font-semibold text-emerald-300">00:00:00 WIB</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-[1600px] w-full mx-auto px-4 sm:px-6 py-5 space-y-5">
+
+    <!-- KPI Summary Cards -->
+    <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <!-- Card 1: Total Armada & Status Operasi Bis -->
+      <div onclick="switchTab('monitoring')" title="Klik untuk kelola status ON/OFF, tanggal tidak operasi & keterangan perbaikan armada bis" class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 hover:border-blue-400 transition cursor-pointer flex items-center justify-between">
+        <div>
+          <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Status 16 Body Bis</p>
+          <div class="flex items-baseline gap-2 mt-1 flex-wrap">
+            <span id="kpiBusOnCount" class="text-2xl font-extrabold text-emerald-600">16 ON</span>
+            <span id="kpiBusOffCount" class="text-xs font-bold text-slate-600 bg-slate-100 px-2 py-0.5 rounded-full">0 OFF / Perbaikan</span>
+          </div>
+          <p class="text-xs text-slate-500 mt-1" id="kpiFleetSub">16 Bis Siap Operasi • Klik kelola unit</p>
+        </div>
+        <div id="kpiFleetIcon" class="w-12 h-12 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 17a2 2 0 11-4 0 2 2 0 014 0zM19 17a2 2 0 11-4 0 2 2 0 014 0z" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M13 16V6a1 1 0 00-1-1H4a1 1 0 00-1 1v10a1 1 0 001 1h1m8-1a1 1 0 01-1 1H9m4-1V8a1 1 0 011-1h2.586a1 1 0 01.707.293l3.414 3.414a1 1 0 01.293.707V16a1 1 0 01-1 1h-1m-6-1a1 1 0 001 1h1M5 17a2 2 0 104 0m-4 0a2 2 0 114 0m6 0a2 2 0 104 0m-4 0a2 2 0 114 0" />
+          </svg>
+        </div>
+      </div>
+
+      <!-- Card 2: Total Pengemudi -->
+      <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 flex items-center justify-between">
+        <div>
+          <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Total Pengemudi</p>
+          <div class="flex items-baseline gap-2 mt-1">
+            <span id="kpiDriverCount" class="text-2xl font-extrabold text-slate-900">24</span>
+            <span class="text-xs font-medium text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded-full">8 Grup (3/Grup)</span>
+          </div>
+          <p class="text-xs text-slate-500 mt-1" id="kpiScheduledToday">Jadwal Tgl 1: 16 Kerja, 8 Libur</p>
+        </div>
+        <div class="w-12 h-12 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />
+          </svg>
+        </div>
+      </div>
+
+      <!-- Card 3: Status Tombol ON Pengemudi -->
+      <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 flex items-center justify-between">
+        <div>
+          <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Sopir Aktif (ON)</p>
+          <div class="flex items-baseline gap-2 mt-1">
+            <span id="kpiOnCount" class="text-2xl font-extrabold text-emerald-600">16</span>
+            <span id="kpiOffCount" class="text-xs font-semibold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full">8 OFF</span>
+          </div>
+          <p class="text-xs text-slate-500 mt-1">Real-time tombol ON/OFF sopir</p>
+        </div>
+        <div class="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+        </div>
+      </div>
+
+      <!-- Card 4: Alert Tidak Sesuai Jadwal / Kendala Unit -->
+      <div id="kpiMismatchCard" onclick="toggleMismatchFilter()" title="Klik untuk memfilter personil/unit bermasalah" class="bg-white rounded-2xl p-4 shadow-sm border-2 border-slate-200 flex items-center justify-between cursor-pointer hover:border-red-400 transition select-none">
+        <div>
+          <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Alert Jadwal &amp; Unit</p>
+          <div class="flex items-baseline gap-2 mt-1">
+            <span id="kpiMismatchCount" class="text-2xl font-extrabold text-slate-900">0</span>
+            <span id="kpiMismatchBadge" class="text-xs font-bold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full">Semua Sesuai</span>
+          </div>
+          <p class="text-xs text-blue-600 font-medium mt-1 underline">Klik untuk filter jadwal bermasalah</p>
+        </div>
+        <div id="kpiMismatchIcon" class="w-12 h-12 rounded-2xl bg-slate-100 text-slate-500 flex items-center justify-center shrink-0">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+          </svg>
+        </div>
+      </div>
+    </section>
+
+    <!-- Navigation Tabs & Action Toolbar -->
+    <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-3 sm:p-4 space-y-3 no-print">
+      <div class="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-3">
+        <!-- Tab Switcher -->
+        <div class="flex flex-wrap gap-2 bg-slate-100 p-1.5 rounded-xl">
+          <button id="tabBtnMatrix" onclick="switchTab('matrix')" class="px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold transition bg-white text-blue-700 shadow-sm flex items-center gap-1.5">
+            <span>📅</span> <span id="tabMatrixLabel">Matriks Jadwal (1–31 Des 2026)</span>
+          </button>
+          <button id="tabBtnMonitoring" onclick="switchTab('monitoring')" class="px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition text-slate-600 hover:text-slate-900 flex items-center gap-1.5">
+            <span>🚌</span> Monitoring &amp; ON/OFF 16 Bis <span id="tabBusOffBadge" class="ml-0.5 px-1.5 py-0.2 text-[10px] font-extrabold rounded-full bg-rose-100 text-rose-700 hidden">0 OFF</span>
+          </button>
+          <button id="tabBtnArchive" onclick="switchTab('archive')" class="px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition text-slate-600 hover:text-slate-900 flex items-center gap-1.5">
+            <span>🗄️</span> Arsip Bis OFF (Semua Tgl/Bln/Thn) <span id="tabArchiveBadge" class="ml-0.5 px-1.5 py-0.2 text-[10px] font-extrabold rounded-full bg-amber-100 text-amber-800">0</span>
+          </button>
+          <button id="tabBtnMaster" onclick="switchTab('master')" class="px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition text-slate-600 hover:text-slate-900 flex items-center gap-1.5">
+            <span>⚙️</span> Master Grup &amp; Status Body Bis
+          </button>
+          <button id="tabBtnNotes" onclick="switchTab('notes')" class="px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition text-slate-600 hover:text-slate-900 flex items-center gap-1.5">
+            <span>📝</span> Catatan Personil Bermasalah <span id="tabNotesBadge" class="ml-0.5 px-1.5 py-0.2 text-[10px] font-extrabold rounded-full bg-rose-100 text-rose-700">0</span>
+          </button>
+          <button id="tabBtnLogs" onclick="switchTab('logs')" class="px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition text-slate-600 hover:text-slate-900 flex items-center gap-1.5">
+            <span>⏱️</span> Log Aktivitas ON/OFF
+          </button>
+        </div>
+
+        <!-- Global Action Buttons -->
+        <div class="flex flex-wrap items-center gap-2">
+          <button onclick="syncToggleWithSchedule()" class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition flex items-center gap-1.5" title="Sesuaikan semua tombol ON/OFF sopir mengikuti jadwal tanggal aktif">
+            <span>🔄</span> Sinkronkan ON/OFF Tgl <span id="syncBtnDay">1</span>
+          </button>
+          <button onclick="confirmGenerateRotation()" class="px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-bold shadow-sm transition flex items-center gap-1.5">
+            <span>⚡</span> Reset Jadwal (12K-6L)
+          </button>
+          <button onclick="exportToCSV()" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold shadow-sm transition flex items-center gap-1.5">
+            <span>📥</span> Export CSV
+          </button>
+          <button onclick="window.print()" class="px-3 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-bold transition flex items-center gap-1.5">
+            <span>🖨️</span> Cetak
+          </button>
+        </div>
+      </div>
+
+      <!-- Filter & Legend Bar (Hanya muncul di Tab Matrix) -->
+      <div id="matrixToolbar" class="pt-3 border-t border-slate-100 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+        <!-- Search & Filter -->
+        <div class="flex flex-wrap items-center gap-2">
+          <div class="relative">
+            <input id="searchInput" oninput="renderMatrix()" type="text" placeholder="Cari nama sopir, grup, atau no body..." class="pl-8 pr-3 py-1.5 text-xs sm:text-sm bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:border-blue-500 w-56 sm:w-64" />
+            <svg class="w-4 h-4 text-slate-400 absolute left-2.5 top-2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+          </div>
+
+          <select id="filterGroup" onchange="renderMatrix()" class="px-3 py-1.5 text-xs sm:text-sm bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:border-blue-500 font-medium">
+            <option value="ALL">Semua Grup (Grup 1 – 8)</option>
+            <option value="1">Grup 1</option>
+            <option value="2">Grup 2</option>
+            <option value="3">Grup 3</option>
+            <option value="4">Grup 4</option>
+            <option value="5">Grup 5</option>
+            <option value="6">Grup 6</option>
+            <option value="7">Grup 7</option>
+            <option value="8">Grup 8</option>
+          </select>
+
+          <select id="filterStatus" onchange="renderMatrix()" class="px-3 py-1.5 text-xs sm:text-sm bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:border-blue-500 font-medium">
+            <option value="ALL">Semua Status ON/OFF</option>
+            <option value="ON">Hanya Sopir ON (Bekerja)</option>
+            <option value="OFF">Hanya Sopir OFF (Libur)</option>
+            <option value="MISMATCH">⚠️ Hanya Tidak Sesuai Jadwal / Unit OFF</option>
+          </select>
+        </div>
+
+        <!-- Legend Status Kode Jadwal -->
+        <div class="flex flex-wrap items-center gap-2 text-xs">
+          <span class="font-semibold text-slate-500">Keterangan:</span>
+          <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800 font-bold border border-emerald-200">Bis 1 (ON)</span>
+          <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-blue-100 text-blue-800 font-bold border border-blue-200">Bis 2 (ON)</span>
+          <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-red-100 text-red-800 font-bold border border-red-300 line-through">Bis OFF (Tgl Tidak Operasi)</span>
+          <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-rose-100 text-rose-800 font-bold border border-rose-200">L = Libur</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 1: MATRIX JADWAL BULANAN DINAMIS & KONTROL ON/OFF -->
+    <section id="viewMatrix" class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+      <div class="overflow-x-auto matrix-scroll max-h-[72vh]">
+        <table class="w-full border-collapse text-left text-xs">
+          <thead id="matrixTableHead" class="bg-slate-900 text-white sticky top-0 z-30 select-none">
+            <!-- Header tanggal dirender dinamis sesuai Bulan & Tahun yang dipilih -->
+          </thead>
+          <tbody id="matrixTableBody" class="divide-y divide-slate-200">
+            <!-- Baris pengemudi dirender oleh JavaScript -->
+          </tbody>
+          <tfoot id="matrixTableFoot" class="bg-slate-100 font-bold text-slate-700 border-t-2 border-slate-300 sticky bottom-0 z-20">
+            <!-- Ringkasan jumlah sopir kerja & bis aktif per tanggal -->
+          </tfoot>
+        </table>
+      </div>
+    </section>
+
+    <!-- TAB 2: MONITORING & KONTROL ON/OFF 16 ARMADA BIS -->
+    <section id="viewMonitoring" class="hidden space-y-4">
+      <div class="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+        <div>
+          <h2 class="text-base sm:text-lg font-extrabold text-slate-900">Monitoring &amp; Kontrol ON/OFF Body Bis (16 Armada) — Tanggal <span id="monActiveDayLabel">1 Desember 2026</span></h2>
+          <p class="text-xs sm:text-sm text-slate-600 mt-0.5">
+            Gunakan saklar <strong>ON / OFF pada setiap Body Bis</strong> apabila armada tidak beroperasi karena perbaikan atau kendala teknis, lengkap dengan <strong>tanggal tidak operasi</strong> dan keterangannya.
+          </p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2 text-xs font-bold">
+          <span class="px-3 py-1.5 rounded-xl bg-emerald-100 text-emerald-800 border border-emerald-200">🟢 Bis ON = Siap / Beroperasi</span>
+          <span class="px-3 py-1.5 rounded-xl bg-red-100 text-red-800 border border-red-300">🔧 Bis OFF = Tidak Operasi (Perbaikan)</span>
+        </div>
+      </div>
+
+      <!-- Filter Status Body Bis di Monitoring -->
+      <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-200 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-2">
+          <input id="busSearchInput" oninput="renderFleetMonitoring()" type="text" placeholder="Cari nomor body bis, tanggal, sopir, atau keterangan..." class="px-3 py-1.5 text-xs sm:text-sm bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:border-blue-500 w-64 sm:w-72" />
+          <select id="busFilterStatus" onchange="renderFleetMonitoring()" class="px-3 py-1.5 text-xs sm:text-sm bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:border-blue-500 font-semibold">
+            <option value="ALL">Semua 16 Armada Bis</option>
+            <option value="ON">🟢 Hanya Bis ON (Beroperasi)</option>
+            <option value="OFF">🔧 Hanya Bis OFF (Tidak Operasi)</option>
+          </select>
+        </div>
+        <div id="busSummaryStrip" class="text-xs font-bold text-slate-600">
+          16 Bis ON • 0 Bis OFF Perbaikan
+        </div>
+      </div>
+
+      <!-- Grid 16 Armada Bis -->
+      <div id="fleetMonitoringGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <!-- Kartu 16 armada dirender oleh JS -->
+      </div>
+    </section>
+
+    <!-- TAB 2B: ARSIP DATA BIS TIDAK OPERASI (SEMUA TANGGAL, SEMUA BULAN, SEMUA TAHUN) -->
+    <section id="viewArchive" class="hidden space-y-4">
+      <div class="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+        <div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <h2 class="text-base sm:text-lg font-extrabold text-slate-900">Arsip Data Bis Tidak Operasi — Semua Tanggal, Semua Bulan &amp; Semua Tahun</h2>
+            <span class="px-2.5 py-0.5 text-xs font-bold rounded-full bg-red-100 text-red-800 border border-red-200">Database Historis Lintas Tahun</span>
+          </div>
+          <p class="text-xs sm:text-sm text-slate-600 mt-0.5">
+            Menyimpan seluruh catatan historis tanggal unit bis tidak beroperasi di <strong>semua tanggal, semua bulan, dan semua tahun</strong>. Dilengkapi filter Tahun, Bulan, Tanggal, Unit Bis, serta ekspor CSV lengkap.
+          </p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button onclick="openManualArchiveModal()" class="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-sm transition flex items-center gap-1.5">
+            <span>➕</span> Tambah Arsip (Lintas Tgl/Bln/Thn)
+          </button>
+          <button onclick="exportBusArchiveToCSV()" class="px-3.5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold shadow-sm transition flex items-center gap-1.5">
+            <span>📥</span> Export CSV Arsip Terfilter
+          </button>
+        </div>
+      </div>
+
+      <!-- Bar Filter Multi-Periode (Semua Tahun, Semua Bulan, Semua Tanggal, Semua Unit) -->
+      <div class="bg-slate-900 text-white rounded-2xl p-4 shadow-sm border border-slate-800 space-y-3">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <span class="text-base">🔎</span>
+            <h3 class="text-xs sm:text-sm font-extrabold uppercase tracking-wider text-amber-300">Filter Arsip Lintas Tanggal, Bulan &amp; Tahun</h3>
+          </div>
+          <div class="flex items-center gap-2">
+            <button onclick="setArchiveFilterToCurrentPeriod()" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-amber-300 border border-slate-700 text-[11px] font-bold transition">
+              📌 Filter Periode Aktif (<span id="archQuickCurrentLabel">Desember 2026</span>)
+            </button>
+            <button onclick="resetArchiveFilters()" class="px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-[11px] font-bold transition">
+              🌐 Tampilkan Semua (Semua Tgl/Bln/Thn)
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5">
+          <!-- Filter Tahun -->
+          <div>
+            <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Tahun</label>
+            <select id="archYearFilter" onchange="renderBusArchive()" class="w-full px-2.5 py-1.5 text-xs bg-slate-800 text-white border border-slate-700 rounded-xl focus:outline-none focus:border-amber-400 font-bold">
+              <option value="ALL">Semua Tahun</option>
+            </select>
+          </div>
+
+          <!-- Filter Bulan -->
+          <div>
+            <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Bulan</label>
+            <select id="archMonthFilter" onchange="renderBusArchive()" class="w-full px-2.5 py-1.5 text-xs bg-slate-800 text-white border border-slate-700 rounded-xl focus:outline-none focus:border-amber-400 font-bold">
+              <option value="ALL">Semua Bulan (Jan – Des)</option>
+              <option value="1">Januari</option>
+              <option value="2">Februari</option>
+              <option value="3">Maret</option>
+              <option value="4">April</option>
+              <option value="5">Mei</option>
+              <option value="6">Juni</option>
+              <option value="7">Juli</option>
+              <option value="8">Agustus</option>
+              <option value="9">September</option>
+              <option value="10">Oktober</option>
+              <option value="11">November</option>
+              <option value="12">Desember</option>
+            </select>
+          </div>
+
+          <!-- Filter Tanggal (1 - 31) -->
+          <div>
+            <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Tanggal (1–31)</label>
+            <select id="archDayFilter" onchange="renderBusArchive()" class="w-full px-2.5 py-1.5 text-xs bg-slate-800 text-white border border-slate-700 rounded-xl focus:outline-none focus:border-amber-400 font-bold">
+              <option value="ALL">Semua Tanggal (1–31)</option>
+            </select>
+          </div>
+
+          <!-- Filter No Body Bis -->
+          <div>
+            <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">No Body Bis</label>
+            <select id="archBusFilter" onchange="renderBusArchive()" class="w-full px-2.5 py-1.5 text-xs bg-slate-800 text-white border border-slate-700 rounded-xl focus:outline-none focus:border-amber-400 font-bold">
+              <option value="ALL">Semua Body Bis (16 Unit)</option>
+            </select>
+          </div>
+
+          <!-- Filter Status Perbaikan -->
+          <div>
+            <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Status Arsip</label>
+            <select id="archStatusFilter" onchange="renderBusArchive()" class="w-full px-2.5 py-1.5 text-xs bg-slate-800 text-white border border-slate-700 rounded-xl focus:outline-none focus:border-amber-400 font-bold">
+              <option value="ALL">Semua Status</option>
+              <option value="OPEN">🔴 Masih OFF (Belum Selesai)</option>
+              <option value="CLOSED">✅ Selesai Perbaikan (Sudah ON)</option>
+            </select>
+          </div>
+
+          <!-- Pencarian Keterangan -->
+          <div>
+            <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Cari Keterangan / Grup</label>
+            <input id="archSearchInput" oninput="renderBusArchive()" type="text" placeholder="Ketik alasan, body, grup..." class="w-full px-2.5 py-1.5 text-xs bg-slate-800 text-white placeholder-slate-400 border border-slate-700 rounded-xl focus:outline-none focus:border-amber-400" />
+          </div>
+        </div>
+      </div>
+
+      <!-- KPI Rekap Arsip Bis Tidak Operasi (Sesuai Filter) -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        <div class="bg-white rounded-2xl p-3.5 border border-slate-200 shadow-xs">
+          <div class="text-[11px] font-bold uppercase text-slate-500">Unit Pernah Tidak Operasi</div>
+          <div id="archStatUniqueBuses" class="text-2xl font-extrabold text-slate-900 mt-1">0 Unit</div>
+          <div id="archStatScopeLabel" class="text-[11px] text-slate-500 mt-0.5">Cakupan: Semua Tanggal, Bulan &amp; Tahun</div>
+        </div>
+        <div class="bg-red-50/70 rounded-2xl p-3.5 border border-red-200 shadow-xs">
+          <div class="text-[11px] font-bold uppercase text-red-800">Masih OFF Saat Ini</div>
+          <div id="archStatActiveOff" class="text-2xl font-extrabold text-red-700 mt-1">0 Unit</div>
+          <div class="text-[11px] text-red-600 mt-0.5">Sedang dalam perbaikan / bengkel</div>
+        </div>
+        <div class="bg-amber-50/70 rounded-2xl p-3.5 border border-amber-200 shadow-xs">
+          <div class="text-[11px] font-bold uppercase text-amber-800">Total Kejadian OFF</div>
+          <div id="archStatTotalEvents" class="text-2xl font-extrabold text-amber-700 mt-1">0 Kejadian</div>
+          <div class="text-[11px] text-amber-700 mt-0.5">Akumulasi sesuai filter aktif</div>
+        </div>
+        <div class="bg-indigo-50/70 rounded-2xl p-3.5 border border-indigo-200 shadow-xs">
+          <div class="text-[11px] font-bold uppercase text-indigo-800">Total Hari Tidak Operasi</div>
+          <div id="archStatTotalDays" class="text-2xl font-extrabold text-indigo-700 mt-1">0 Hari</div>
+          <div class="text-[11px] text-indigo-700 mt-0.5">Akumulasi durasi hari tidak jalan</div>
+        </div>
+      </div>
+
+      <!-- Tabel 1: Ringkasan Per Armada Bis (16 Unit) Sesuai Filter -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+        <div class="px-4 py-3 bg-slate-50 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+          <div>
+            <h3 class="text-sm font-extrabold text-slate-900">1. Rekapitulasi Per Body Bis — <span id="archSummarySubtitle" class="text-blue-700">Semua Tanggal, Semua Bulan &amp; Semua Tahun</span></h3>
+            <p class="text-xs text-slate-500">Akumulasi berapa kali dan berapa hari masing-masing unit tidak beroperasi berdasarkan filter di atas.</p>
+          </div>
+          <label class="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
+            <input type="checkbox" id="archOnlyOffFilter" onchange="renderBusArchive()" class="rounded border-slate-300 text-blue-600 focus:ring-blue-500" />
+            <span>Hanya tampilkan bis yang pernah / sedang OFF</span>
+          </label>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs sm:text-sm border-collapse">
+            <thead class="bg-slate-900 text-white">
+              <tr>
+                <th class="py-2.5 px-3 text-center font-bold w-12">NO</th>
+                <th class="py-2.5 px-4 font-bold">NO BODY BIS</th>
+                <th class="py-2.5 px-4 font-bold">GRUP ARMADA</th>
+                <th class="py-2.5 px-4 font-bold">STATUS UNIT SAAT INI</th>
+                <th class="py-2.5 px-4 text-center font-bold">FREKUENSI OFF</th>
+                <th class="py-2.5 px-4 text-center font-bold">TOTAL HARI TIDAK OPERASI</th>
+                <th class="py-2.5 px-4 font-bold">RIWAYAT TANGGAL, BULAN, TAHUN &amp; ALASAN PERBAIKAN</th>
+              </tr>
+            </thead>
+            <tbody id="archiveSummaryBody" class="divide-y divide-slate-200">
+              <!-- Dirender via JS -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Tabel 2: Daftar Arsip Kronologis Kejadian Bis Tidak Operasi (Semua Tgl/Bln/Thn) -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+        <div class="px-4 py-3 bg-slate-50 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+          <div>
+            <h3 class="text-sm font-extrabold text-slate-900">2. Database Kronologis Arsip Bis Tidak Operasi (Semua Tanggal, Bulan &amp; Tahun)</h3>
+            <p class="text-xs text-slate-500">Catatan lengkap tanggal-bulan-tahun mulai OFF, tanggal-bulan-tahun selesai perbaikan (kembali ON), durasi hari, dan keterangan.</p>
+          </div>
+          <div class="text-xs font-bold text-slate-600">
+            Menampilkan <span id="archVisibleEventsCount" class="text-blue-700 font-extrabold">0</span> dari <span id="archTotalAllEventsCount" class="font-extrabold">0</span> total arsip tersimpan
+          </div>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs sm:text-sm border-collapse">
+            <thead class="bg-slate-800 text-white">
+              <tr>
+                <th class="py-2.5 px-3 text-center font-bold w-12">NO</th>
+                <th class="py-2.5 px-4 font-bold whitespace-nowrap">NO BODY</th>
+                <th class="py-2.5 px-4 font-bold whitespace-nowrap">GRUP</th>
+                <th class="py-2.5 px-4 font-bold whitespace-nowrap">PERIODE</th>
+                <th class="py-2.5 px-4 font-bold whitespace-nowrap">TGL MULAI OFF</th>
+                <th class="py-2.5 px-4 font-bold whitespace-nowrap">TGL SELESAI (ON)</th>
+                <th class="py-2.5 px-4 text-center font-bold whitespace-nowrap">LAMA (HARI)</th>
+                <th class="py-2.5 px-4 font-bold">KETERANGAN PERBAIKAN</th>
+                <th class="py-2.5 px-4 text-center font-bold">AKSI</th>
+              </tr>
+            </thead>
+            <tbody id="archiveHistoryBody" class="divide-y divide-slate-200">
+              <!-- Dirender via JS -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: EDIT MASTER GRUP & STATUS BODY BIS -->
+    <section id="viewMaster" class="hidden space-y-4">
+      <div class="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+        <div>
+          <h2 class="text-base sm:text-lg font-extrabold text-slate-900">Master Data 8 Grup Armada &amp; Status Body Bis</h2>
+          <p class="text-xs sm:text-sm text-slate-600 mt-0.5">
+            Edit nomor body <strong>Bis 1</strong> &amp; <strong>Bis 2</strong>, atur tombol <strong>ON/OFF</strong> masing-masing body bis beserta tanggal tidak operasi &amp; keterangan perbaikan, dan edit nama pengemudi.
+          </p>
+        </div>
+        <button onclick="confirmResetDefaultAll()" class="px-3.5 py-2 rounded-xl bg-rose-100 hover:bg-rose-200 text-rose-800 text-xs font-bold transition self-start md:self-auto">
+          ↺ Kembalikan Data Awal
+        </button>
+      </div>
+
+      <div id="masterGroupsGrid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
+        <!-- Kartu 8 Grup dirender oleh JS -->
+      </div>
+    </section>
+
+    <!-- TAB 3B: CATATAN PERSONIL BERMASALAH (IZIN, SAKIT, LAINNYA) -->
+    <section id="viewNotes" class="hidden space-y-4">
+      <!-- Header & Tombol Aksi -->
+      <div class="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+        <div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <h2 class="text-base sm:text-lg font-extrabold text-slate-900">Log &amp; Catatan Personil &amp; Unit Bermasalah (<span id="notesPeriodHeader">Desember 2026</span>)</h2>
+            <span class="px-2.5 py-0.5 text-xs font-bold rounded-full bg-amber-100 text-amber-800 border border-amber-200">Izin • Sakit • Perbaikan • Lainnya</span>
+          </div>
+          <p class="text-xs sm:text-sm text-slate-600 mt-0.5">
+            Pendataan kendala operasional pengemudi maupun unit bis dengan format laporan <strong>Tanggal, Body, Nama, Kategori, dan Keterangan</strong>.
+          </p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button onclick="openNoteModal()" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-sm transition flex items-center gap-1.5">
+            <span>➕</span> Tambah Catatan Bermasalah
+          </button>
+          <button onclick="exportNotesToCSV()" class="px-3.5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold shadow-sm transition flex items-center gap-1.5">
+            <span>📥</span> Export CSV Catatan
+          </button>
+        </div>
+      </div>
+
+      <!-- Statistik Ringkas Kategori Bermasalah -->
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div class="bg-white rounded-2xl p-3.5 border border-slate-200 shadow-xs">
+          <div class="text-[11px] font-bold uppercase text-slate-500">Total Catatan</div>
+          <div id="noteStatTotal" class="text-2xl font-extrabold text-slate-900 mt-1">0</div>
+        </div>
+        <div class="bg-amber-50/70 rounded-2xl p-3.5 border border-amber-200 shadow-xs">
+          <div class="text-[11px] font-bold uppercase text-amber-800">Kategori: IZIN</div>
+          <div id="noteStatIzin" class="text-2xl font-extrabold text-amber-700 mt-1">0</div>
+        </div>
+        <div class="bg-rose-50/70 rounded-2xl p-3.5 border border-rose-200 shadow-xs">
+          <div class="text-[11px] font-bold uppercase text-rose-800">Kategori: SAKIT</div>
+          <div id="noteStatSakit" class="text-2xl font-extrabold text-rose-700 mt-1">0</div>
+        </div>
+        <div class="bg-purple-50/70 rounded-2xl p-3.5 border border-purple-200 shadow-xs">
+          <div class="text-[11px] font-bold uppercase text-purple-800">Kategori: LAINNYA</div>
+          <div id="noteStatLainnya" class="text-2xl font-extrabold text-purple-700 mt-1">0</div>
+        </div>
+      </div>
+
+      <!-- Filter Pencarian Catatan -->
+      <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-200 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-2">
+          <input id="noteSearchInput" oninput="renderNotesTable()" type="text" placeholder="Cari nama, body, atau keterangan..." class="px-3 py-1.5 text-xs sm:text-sm bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:border-blue-500 w-56 sm:w-64" />
+          <select id="noteFilterCategory" onchange="renderNotesTable()" class="px-3 py-1.5 text-xs sm:text-sm bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:border-blue-500 font-semibold">
+            <option value="ALL">Semua Kategori</option>
+            <option value="IZIN">🟡 IZIN</option>
+            <option value="SAKIT">🔴 SAKIT</option>
+            <option value="LAINNYA">🟣 LAINNYA</option>
+          </select>
+          <select id="noteFilterDay" onchange="renderNotesTable()" class="px-3 py-1.5 text-xs sm:text-sm bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:border-blue-500 font-semibold">
+            <option value="ALL">Semua Tanggal</option>
+          </select>
+        </div>
+        <div class="text-xs text-slate-500 font-medium">
+          Menampilkan <span id="noteVisibleCount" class="font-bold text-slate-800">0</span> data catatan
+        </div>
+      </div>
+
+      <!-- Tabel Format: NO | TANGGAL | BODY | NAMA | KATEGORI | KETERANGAN | AKSI -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs sm:text-sm border-collapse">
+            <thead class="bg-slate-900 text-white">
+              <tr>
+                <th class="py-3 px-3 text-center font-bold w-12">NO</th>
+                <th class="py-3 px-4 font-bold whitespace-nowrap">TANGGAL</th>
+                <th class="py-3 px-4 font-bold whitespace-nowrap">BODY</th>
+                <th class="py-3 px-4 font-bold whitespace-nowrap">NAMA</th>
+                <th class="py-3 px-4 font-bold whitespace-nowrap">KATEGORI</th>
+                <th class="py-3 px-4 font-bold">KETERANGAN</th>
+                <th class="py-3 px-4 text-center font-bold whitespace-nowrap">AKSI</th>
+              </tr>
+            </thead>
+            <tbody id="notesTableBody" class="divide-y divide-slate-200">
+              <!-- Baris catatan dirender oleh JS -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: RIWAYAT LOG ON/OFF & MONITORING PELANGGARAN JADWAL -->
+    <section id="viewLogs" class="hidden space-y-4">
+      <div class="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div>
+          <h2 class="text-base sm:text-lg font-extrabold text-slate-900">Riwayat Aktivitas Tombol ON/OFF (Pengemudi &amp; Body Bis)</h2>
+          <p class="text-xs sm:text-sm text-slate-600 mt-0.5">
+            Mencatat perubahan status ON/OFF pengemudi maupun status operasional/tanggal tidak operasi body bis beserta keterangannya.
+          </p>
+        </div>
+        <button onclick="clearLogs()" class="px-3.5 py-2 rounded-xl bg-rose-100 hover:bg-rose-200 text-rose-800 text-xs font-bold transition self-start sm:self-auto">
+          🗑️ Bersihkan Riwayat Log
+        </button>
+      </div>
+
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs sm:text-sm border-collapse">
+            <thead class="bg-slate-800 text-white">
+              <tr>
+                <th class="py-3 px-4 font-bold">Waktu Klik</th>
+                <th class="py-3 px-4 font-bold">Subjek (Pengemudi / Body Bis)</th>
+                <th class="py-3 px-4 font-bold">No Body / Grup</th>
+                <th class="py-3 px-4 font-bold">Perubahan Status</th>
+                <th class="py-3 px-4 font-bold">Durasi Sebelumnya</th>
+                <th class="py-3 px-4 font-bold">Keterangan Operasional / Perbaikan</th>
+              </tr>
+            </thead>
+            <tbody id="logsTableBody" class="divide-y divide-slate-200">
+              <!-- Log dirender via JS -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- MODAL: EDIT NAMA BULAN & TAHUN JADWAL -->
+  <div id="periodModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-md w-full overflow-hidden">
+      <div class="bg-slate-900 text-white px-5 py-3.5 flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <span class="text-lg">🗓️</span>
+          <h3 class="font-bold text-base">Edit Nama Bulan &amp; Tahun Jadwal</h3>
+        </div>
+        <button onclick="closePeriodModal()" class="text-slate-400 hover:text-white text-xl leading-none">&times;</button>
+      </div>
+      <form id="periodForm" onsubmit="savePeriodForm(event)" class="p-5 space-y-4 text-sm">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Pilih Bulan</label>
+            <select id="editPeriodMonth" onchange="updatePeriodPreview()" class="w-full px-3 py-2 border border-slate-300 rounded-xl focus:outline-none focus:border-blue-500 font-bold text-sm">
+              <option value="1">Januari</option>
+              <option value="2">Februari</option>
+              <option value="3">Maret</option>
+              <option value="4">April</option>
+              <option value="5">Mei</option>
+              <option value="6">Juni</option>
+              <option value="7">Juli</option>
+              <option value="8">Agustus</option>
+              <option value="9">September</option>
+              <option value="10">Oktober</option>
+              <option value="11">November</option>
+              <option value="12">Desember</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Tahun Jadwal</label>
+            <input type="number" id="editPeriodYear" min="2000" max="2100" required oninput="updatePeriodPreview()" class="w-full px-3 py-2 border border-slate-300 rounded-xl focus:outline-none focus:border-blue-500 font-extrabold text-sm" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Label Tampilan Bulan &amp; Tahun (Otomatis / Edit)</label>
+          <input type="text" id="editPeriodCustomLabel" placeholder="Contoh: Januari 2027" class="w-full px-3 py-2 border border-slate-300 rounded-xl focus:outline-none focus:border-blue-500 font-extrabold text-sm text-blue-700" />
+          <p class="text-[11px] text-slate-500 mt-1">
+            💡 Nama bulan dan tahun ini akan tampil di header program, matriks jadwal, ekspor CSV, dan arsip operasional.
+          </p>
+        </div>
+
+        <div id="periodCalendarInfo" class="bg-amber-50 border border-amber-200 rounded-xl p-3 text-xs text-amber-900 font-semibold">
+          Kalender: Desember 2026 memiliki 31 hari.
+        </div>
+
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-1.5">
+          <label class="flex items-start gap-2 cursor-pointer">
+            <input type="checkbox" id="periodRegenerateRotation" class="mt-0.5 rounded border-slate-300 text-blue-600 focus:ring-blue-500" />
+            <span class="text-xs text-slate-700 font-medium">
+              Susun ulang rotasi jadwal <strong>12 Kerja – 6 Libur (2 Bis 3 Orang)</strong> secara otomatis untuk bulan baru ini
+            </span>
+          </label>
+        </div>
+
+        <div class="flex items-center justify-end gap-2 pt-2">
+          <button type="button" onclick="closePeriodModal()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs">Batal</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-sm">Simpan Bulan &amp; Tahun</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: STATUS ON/OFF BODY BIS, TANGGAL TIDAK OPERASI & KETERANGAN PERBAIKAN -->
+  <div id="busStatusModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-md w-full overflow-hidden">
+      <div class="bg-slate-900 text-white px-5 py-3.5 flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <span class="text-lg">🚌</span>
+          <h3 id="busModalTitle" class="font-bold text-base">Status Operasional Body Bis</h3>
+        </div>
+        <button onclick="closeBusModal()" class="text-slate-400 hover:text-white text-xl leading-none">&times;</button>
+      </div>
+      <form id="busStatusForm" onsubmit="saveBusStatusForm(event)" class="p-5 space-y-4 text-sm max-h-[85vh] overflow-y-auto">
+        <input type="hidden" id="editBusGroupId" />
+        <input type="hidden" id="editBusSlot" />
+
+        <div class="bg-slate-50 p-3 rounded-xl border border-slate-200 flex items-center justify-between">
+          <div>
+            <div class="text-[10px] font-bold uppercase text-slate-400">Nomor Body &amp; Grup</div>
+            <div id="busModalInfo" class="text-base font-extrabold text-blue-700">C18031 (Grup 1 - Bis 1)</div>
+          </div>
+          <span id="busModalCurrentBadge" class="px-2.5 py-1 rounded-full text-xs font-extrabold bg-emerald-100 text-emerald-800">ON</span>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-700 uppercase mb-1.5">Status Operasi Body Bis</label>
+          <div class="grid grid-cols-2 gap-2.5">
+            <label class="cursor-pointer">
+              <input type="radio" name="busIsOnRadio" value="true" onchange="onBusRadioChange()" class="peer sr-only" />
+              <div class="p-3 rounded-xl border-2 border-slate-200 peer-checked:border-emerald-600 peer-checked:bg-emerald-50 text-center transition">
+                <div class="text-sm font-extrabold text-emerald-700">🟢 ON (OPERASI)</div>
+                <div class="text-[11px] text-slate-500 mt-0.5">Unit siap &amp; jalan normal</div>
+              </div>
+            </label>
+            <label class="cursor-pointer">
+              <input type="radio" name="busIsOnRadio" value="false" onchange="onBusRadioChange()" class="peer sr-only" />
+              <div class="p-3 rounded-xl border-2 border-slate-200 peer-checked:border-red-600 peer-checked:bg-red-50 text-center transition">
+                <div class="text-sm font-extrabold text-red-700">🔴 OFF (TIDAK OPERASI)</div>
+                <div class="text-[11px] text-slate-500 mt-0.5">Perbaikan / masuk bengkel</div>
+              </div>
+            </label>
+          </div>
+        </div>
+
+        <!-- Bagian Tanggal Armada Tidak Operasi -->
+        <div id="busOffDateSection" class="bg-red-50/70 border border-red-200 rounded-xl p-3 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-extrabold uppercase text-red-800">📅 Tanggal Armada Tidak Operasi</span>
+            <span class="text-[10px] font-semibold text-red-600">Sinkron ke Matriks &amp; Arsip</span>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div>
+              <label id="busOffStartLabel" class="block text-[11px] font-bold text-slate-700 mb-1">Tanggal Mulai OFF *</label>
+              <input type="date" id="editBusOffStartDate" class="w-full px-2.5 py-1.5 border border-slate-300 bg-white rounded-lg focus:outline-none focus:border-red-500 font-bold text-xs" />
+            </div>
+            <div>
+              <label id="busOffEndLabel" class="block text-[11px] font-bold text-slate-700 mb-1">Selesai / Estimasi ON</label>
+              <input type="date" id="editBusOffEndDate" class="w-full px-2.5 py-1.5 border border-slate-300 bg-white rounded-lg focus:outline-none focus:border-emerald-500 font-bold text-xs" />
+              <span class="text-[10px] text-slate-500 block mt-0.5">Kosongkan jika masih OFF</span>
+            </div>
+          </div>
+        </div>
+
+        <div id="busRepairPresets" class="space-y-1.5">
+          <label class="block text-[11px] font-bold text-slate-500 uppercase">Pilih Cepat Keterangan Perbaikan:</label>
+          <div class="flex flex-wrap gap-1.5">
+            <button type="button" onclick="setBusNotePreset('Perbaikan Mesin / Overhaul')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-red-100 text-slate-700 hover:text-red-800 text-[11px] font-semibold transition">🔧 Perbaikan Mesin</button>
+            <button type="button" onclick="setBusNotePreset('Perbaikan Sistem Rem & Kaki-kaki')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-red-100 text-slate-700 hover:text-red-800 text-[11px] font-semibold transition">🛞 Rem / Kaki-kaki</button>
+            <button type="button" onclick="setBusNotePreset('Perbaikan AC & Kelistrikan')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-red-100 text-slate-700 hover:text-red-800 text-[11px] font-semibold transition">❄️ AC / Kelistrikan</button>
+            <button type="button" onclick="setBusNotePreset('Servis Berkala / Ganti Oli')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-red-100 text-slate-700 hover:text-red-800 text-[11px] font-semibold transition">🛢️ Servis Berkala</button>
+            <button type="button" onclick="setBusNotePreset('Perbaikan Body / Cat')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-red-100 text-slate-700 hover:text-red-800 text-[11px] font-semibold transition">🔨 Perbaikan Body</button>
+          </div>
+        </div>
+
+        <div>
+          <label id="busNoteLabel" class="block text-xs font-bold text-slate-700 uppercase mb-1">Keterangan Kondisi / Alasan Perbaikan Bis</label>
+          <textarea id="editBusNote" rows="3" placeholder="Tuliskan keterangan perbaikan (contoh: Masuk bengkel perbaikan kopling & rem, estimasi selesai 2 hari)..." class="w-full px-3 py-2 border border-slate-300 rounded-xl focus:outline-none focus:border-blue-500 text-xs sm:text-sm"></textarea>
+          <p class="text-[11px] text-slate-500 mt-1">
+            💡 Jika bis disetel <b>OFF</b>, tanggal tidak operasi otomatis ditandai di matriks jadwal dan tersimpan ke <strong>Arsip Bis Tidak Operasi</strong>.
+          </p>
+        </div>
+
+        <div class="flex items-center justify-end gap-2 pt-2">
+          <button type="button" onclick="closeBusModal()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs">Batal</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-sm">Simpan Status Body Bis</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: EDIT PENGEMUDI & WAKTU STATUS -->
+  <div id="driverModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-md w-full overflow-hidden">
+      <div class="bg-slate-900 text-white px-5 py-3.5 flex items-center justify-between">
+        <h3 id="driverModalTitle" class="font-bold text-base">Edit Data Pengemudi</h3>
+        <button onclick="closeDriverModal()" class="text-slate-400 hover:text-white text-xl leading-none">&times;</button>
+      </div>
+      <form id="driverForm" onsubmit="saveDriverForm(event)" class="p-5 space-y-4 text-sm">
+        <input type="hidden" id="editDriverId" />
+        <div>
+          <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Nama Pengemudi</label>
+          <input type="text" id="editDriverName" required class="w-full px-3 py-2 border border-slate-300 rounded-xl focus:outline-none focus:border-blue-500 font-semibold uppercase" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Grup Armada (2 Bis 3 Org)</label>
+            <select id="editDriverGroup" class="w-full px-3 py-2 border border-slate-300 rounded-xl focus:outline-none focus:border-blue-500 font-semibold text-xs">
+              <!-- Diisi daftar 8 Grup -->
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Posisi Siklus Rotasi</label>
+            <select id="editDriverRole" class="w-full px-3 py-2 border border-slate-300 rounded-xl focus:outline-none focus:border-blue-500 font-semibold text-xs">
+              <option value="0">Personil A (1-6 B1, 7-12 B2, 13-18 L)</option>
+              <option value="1">Personil B (1-6 B2, 7-12 L, 13-18 B1)</option>
+              <option value="2">Personil C (1-6 L, 7-12 B1, 13-18 B2)</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Status Tombol Saat Ini</label>
+            <select id="editDriverIsOn" class="w-full px-3 py-2 border border-slate-300 rounded-xl focus:outline-none focus:border-blue-500 font-semibold">
+              <option value="true">ON (Sedang Bekerja)</option>
+              <option value="false">OFF (Sedang Libur)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Waktu Mulai Status (Edit Manual)</label>
+            <input type="datetime-local" id="editDriverStatusSince" class="w-full px-2.5 py-2 border border-slate-300 rounded-xl focus:outline-none focus:border-blue-500 text-xs font-mono" />
+          </div>
+        </div>
+        <p class="text-[11px] p-2.5 rounded-xl border border-slate-200 bg-slate-50 text-slate-600">
+          💡 Anda dapat menyesuaikan <b>Waktu Mulai Status</b> apabila tombol ON/OFF baru sempat diklik setelah pengemudi berangkat atau mulai libur.
+        </p>
+        <div class="flex items-center justify-end gap-2 pt-2">
+          <button type="button" onclick="closeDriverModal()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs">Batal</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-sm">Simpan Perubahan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: TAMBAH / EDIT CATATAN PERSONIL BERMASALAH -->
+  <div id="noteModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-lg w-full overflow-hidden">
+      <div class="bg-slate-900 text-white px-5 py-3.5 flex items-center justify-between">
+        <h3 id="noteModalTitle" class="font-bold text-base">Tambah Catatan Personil Bermasalah</h3>
+        <button onclick="closeNoteModal()" class="text-slate-400 hover:text-white text-xl leading-none">&times;</button>
+      </div>
+      <form id="noteForm" onsubmit="saveNoteForm(event)" class="p-5 space-y-4 text-sm">
+        <input type="hidden" id="editNoteId" />
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label id="noteFormDayLabel" class="block text-xs font-bold text-slate-700 uppercase mb-1">Tanggal Jadwal</label>
+            <select id="noteFormDay" onchange="autoFillNoteBody()" class="w-full px-3 py-2 border border-slate-300 rounded-xl focus:outline-none focus:border-blue-500 font-semibold text-xs">
+              <!-- Diisi tanggal sesuai bulan & tahun aktif -->
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Kategori Masalah</label>
+            <select id="noteFormCategory" required class="w-full px-3 py-2 border border-slate-300 rounded-xl focus:outline-none focus:border-blue-500 font-bold text-xs">
+              <option value="IZIN">🟡 IZIN</option>
+              <option value="SAKIT">🔴 SAKIT</option>
+              <option value="LAINNYA">🟣 LAINNYA</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Nama Pengemudi</label>
+            <select id="noteFormDriverId" onchange="autoFillNoteBody()" required class="w-full px-3 py-2 border border-slate-300 rounded-xl focus:outline-none focus:border-blue-500 font-bold text-xs uppercase">
+              <!-- Diisi daftar 24 pengemudi via JS -->
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 uppercase mb-1">No Body Bis (Otomatis / Edit)</label>
+            <input type="text" id="noteFormBody" required placeholder="Contoh: C18031" class="w-full px-3 py-2 border border-slate-300 rounded-xl focus:outline-none focus:border-blue-500 font-extrabold text-xs uppercase bg-slate-50" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Keterangan Detail</label>
+          <textarea id="noteFormDescription" rows="3" required placeholder="Tuliskan alasan izin, sakit, kendala unit, atau keterangan pengganti..." class="w-full px-3 py-2 border border-slate-300 rounded-xl focus:outline-none focus:border-blue-500 text-xs sm:text-sm"></textarea>
+        </div>
+
+        <div class="flex items-center justify-end gap-2 pt-2">
+          <button type="button" onclick="closeNoteModal()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs">Batal</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-sm">Simpan Catatan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: TAMBAH / EDIT ARSIP BIS TIDAK OPERASI (SEMUA TANGGAL, BULAN, TAHUN) -->
+  <div id="manualArchiveModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-lg w-full overflow-hidden">
+      <div class="bg-slate-900 text-white px-5 py-3.5 flex items-center justify-between">
+        <h3 id="manualArchiveModalTitle" class="font-bold text-base">Tambah Arsip Bis Tidak Operasi</h3>
+        <button onclick="closeManualArchiveModal()" class="text-slate-400 hover:text-white text-xl leading-none">&times;</button>
+      </div>
+      <form id="manualArchiveForm" onsubmit="saveManualArchiveForm(event)" class="p-5 space-y-4 text-sm">
+        <input type="hidden" id="editArchiveId" />
+        <div>
+          <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Pilih Armada Body Bis</label>
+          <select id="archFormBusKey" required class="w-full px-3 py-2 border border-slate-300 rounded-xl focus:outline-none focus:border-blue-500 font-bold text-xs">
+            <!-- Diisi daftar 16 armada -->
+          </select>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Tanggal Mulai OFF (Tgl / Bln / Thn)</label>
+            <input type="date" id="archFormStartDate" required class="w-full px-3 py-2 border border-slate-300 rounded-xl focus:outline-none focus:border-blue-500 font-bold text-xs" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Tanggal Selesai / Kembali ON</label>
+            <input type="date" id="archFormEndDate" class="w-full px-3 py-2 border border-slate-300 rounded-xl focus:outline-none focus:border-blue-500 font-bold text-xs" />
+            <span class="text-[10px] text-slate-500">Kosongkan jika unit masih OFF / perbaikan</span>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Keterangan Perbaikan / Alasan Tidak Operasi</label>
+          <textarea id="archFormNote" rows="3" required placeholder="Contoh: Perbaikan sistem rem & penggantian kampas kopling..." class="w-full px-3 py-2 border border-slate-300 rounded-xl focus:outline-none focus:border-blue-500 text-xs sm:text-sm"></textarea>
+        </div>
+        <div class="flex items-center justify-end gap-2 pt-2">
+          <button type="button" onclick="closeManualArchiveModal()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs">Batal</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-sm">Simpan ke Arsip</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: KONFIRMASI GENERATE ROTASI / HAPUS -->
+  <div id="confirmModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-sm w-full p-5 space-y-4">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-full bg-amber-100 text-amber-600 flex items-center justify-center font-bold text-lg shrink-0">!</div>
+        <div>
+          <h3 id="confirmModalTitle" class="font-bold text-slate-900 text-base">Konfirmasi</h3>
+          <p id="confirmModalText" class="text-xs text-slate-600 mt-1">Apakah Anda yakin?</p>
+        </div>
+      </div>
+      <div class="flex justify-end gap-2">
+        <button onclick="closeConfirmModal()" class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold">Batal</button>
+        <button id="confirmModalActionBtn" class="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-bold">Ya, Lanjutkan</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * ============================================================================
+     * DATA AWAL & KONFIGURASI SISTEM 2 BIS 3 ORANG (MULTI-PERIODE & ARSIP LINTAS TAHUN)
+     * ============================================================================
+     */
+    const STORAGE_KEY = 'cbu_bus_driver_schedule_2bis3org_multiperiod_v5';
+
+    const MONTH_NAMES_ID = [
+      '', 'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
+      'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
+    ];
+
+    const MONTH_SHORT_ID = [
+      '', 'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun',
+      'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'
+    ];
+
+    function getDaysInMonth(year, month) {
+      return new Date(Number(year), Number(month), 0).getDate();
+    }
+
+    function getPeriodDisplayName() {
+      if (appState.periodLabel && appState.periodLabel.trim()) {
+        return appState.periodLabel.trim();
+      }
+      const m = Number(appState.scheduleMonth) || 12;
+      const y = Number(appState.scheduleYear) || 2026;
+      return `${MONTH_NAMES_ID[m]} ${y}`;
+    }
+
+    function getPeriodShortName() {
+      const m = Number(appState.scheduleMonth) || 12;
+      const y = Number(appState.scheduleYear) || 2026;
+      return `${MONTH_SHORT_ID[m]} ${y}`;
+    }
+
+    function formatIsoDateID(isoStr) {
+      if (!isoStr) return '-';
+      const parts = isoStr.split('-');
+      if (parts.length !== 3) return isoStr;
+      const y = Number(parts[0]);
+      const m = Number(parts[1]);
+      const d = Number(parts[2]);
+      return `${d} ${MONTH_NAMES_ID[m] || m} ${y}`;
+    }
+
+    function toIsoDate(year, month, day) {
+      const y = String(year).padStart(4, '0');
+      const m = String(month).padStart(2, '0');
+      const d = String(day).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    // 8 Grup Armada @ 2 Bis = 16 Armada Total
+    const INITIAL_GROUPS = [
+      { id: 1, name: 'Grup 1', bus1: 'C18031', bus1On: true, bus1Note: '', bus1OffStart: '', bus1OffEnd: '', bus1Since: Date.now(), bus2: 'C18037', bus2On: true, bus2Note: '', bus2OffStart: '', bus2OffEnd: '', bus2Since: Date.now() },
+      { id: 2, name: 'Grup 2', bus1: 'M1904',  bus1On: true, bus1Note: '', bus1OffStart: '', bus1OffEnd: '', bus1Since: Date.now(), bus2: 'C18040', bus2On: true, bus2Note: '', bus2OffStart: '', bus2OffEnd: '', bus2Since: Date.now() },
+      { id: 3, name: 'Grup 3', bus1: 'C18039', bus1On: true, bus1Note: '', bus1OffStart: '', bus1OffEnd: '', bus1Since: Date.now(), bus2: 'C18032', bus2On: true, bus2Note: '', bus2OffStart: '', bus2OffEnd: '', bus2Since: Date.now() },
+      { id: 4, name: 'Grup 4', bus1: 'C18035', bus1On: true, bus1Note: '', bus1OffStart: '', bus1OffEnd: '', bus1Since: Date.now(), bus2: 'M1903',  bus2On: true, bus2Note: '', bus2OffStart: '', bus2OffEnd: '', bus2Since: Date.now() },
+      { id: 5, name: 'Grup 5', bus1: 'C18038', bus1On: true, bus1Note: '', bus1OffStart: '', bus1OffEnd: '', bus1Since: Date.now(), bus2: 'M1902',  bus2On: true, bus2Note: '', bus2OffStart: '', bus2OffEnd: '', bus2Since: Date.now() },
+      { id: 6, name: 'Grup 6', bus1: 'C18033', bus1On: true, bus1Note: '', bus1OffStart: '', bus1OffEnd: '', bus1Since: Date.now(), bus2: 'C18036', bus2On: true, bus2Note: '', bus2OffStart: '', bus2OffEnd: '', bus2Since: Date.now() },
+      { id: 7, name: 'Grup 7', bus1: 'M1908',  bus1On: true, bus1Note: '', bus1OffStart: '', bus1OffEnd: '', bus1Since: Date.now(), bus2: 'C18034', bus2On: true, bus2Note: '', bus2OffStart: '', bus2OffEnd: '', bus2Since: Date.now() },
+      { id: 8, name: 'Grup 8', bus1: 'M1906',  bus1On: true, bus1Note: '', bus1OffStart: '', bus1OffEnd: '', bus1Since: Date.now(), bus2: 'M1907',  bus2On: true, bus2Note: '', bus2OffStart: '', bus2OffEnd: '', bus2Since: Date.now() }
+    ];
+
+    // 24 Pengemudi dibagi menjadi 8 Grup @ 3 Orang
+    const INITIAL_DRIVERS_RAW = [
+      { id: 1,  name: 'SONJAYA',        groupId: 1, roleIndex: 0 },
+      { id: 2,  name: 'SUTARMAN',       groupId: 1, roleIndex: 1 },
+      { id: 3,  name: 'ATANG',          groupId: 1, roleIndex: 2 },
+      { id: 4,  name: 'ENCO',           groupId: 2, roleIndex: 0 },
+      { id: 5,  name: 'AWANG',          groupId: 2, roleIndex: 1 },
+      { id: 6,  name: 'ASEP SUPRIATNA', groupId: 2, roleIndex: 2 },
+      { id: 7,  name: 'A NASIR',        groupId: 3, roleIndex: 0 },
+      { id: 8,  name: 'YUDI',           groupId: 3, roleIndex: 1 },
+      { id: 9,  name: 'MAMAT',          groupId: 3, roleIndex: 2 },
+      { id: 10, name: 'WAWAN S',        groupId: 4, roleIndex: 0 },
+      { id: 11, name: 'IWAN',           groupId: 4, roleIndex: 1 },
+      { id: 12, name: 'YANA',           groupId: 4, roleIndex: 2 },
+      { id: 13, name: 'ASEP S',         groupId: 5, roleIndex: 0 },
+      { id: 14, name: 'SUMARNO',        groupId: 5, roleIndex: 1 },
+      { id: 15, name: 'SARKIM',         groupId: 5, roleIndex: 2 },
+      { id: 16, name: 'NANA S',         groupId: 6, roleIndex: 0 },
+      { id: 17, name: 'SURYA ATANG',    groupId: 6, roleIndex: 1 },
+      { id: 18, name: 'WAWAN K',        groupId: 6, roleIndex: 2 },
+      { id: 19, name: 'HERMAN F',       groupId: 7, roleIndex: 0 },
+      { id: 20, name: 'TARJONO',        groupId: 7, roleIndex: 1 },
+      { id: 21, name: 'H A MALIK',      groupId: 7, roleIndex: 2 },
+      { id: 22, name: 'BAMBANG ALI',    groupId: 8, roleIndex: 0 },
+      { id: 23, name: 'YIYIP',          groupId: 8, roleIndex: 1 },
+      { id: 24, name: 'CUCU',           groupId: 8, roleIndex: 2 }
+    ];
+
+    function generateRotation2Bis3Orang(roleIndex, maxDays = 31) {
+      const days = {};
+      const r = Number(roleIndex) % 3;
+      for (let d = 1; d <= maxDays; d++) {
+        const block = Math.floor((d - 1) / 6) % 3;
+        const state = (r + block) % 3;
+        if (state === 0) days[d] = 'B1';
+        else if (state === 1) days[d] = 'B2';
+        else days[d] = 'L';
+      }
+      return days;
+    }
+
+    // State Global Aplikasi
+    let appState = {
+      scheduleMonth: 12,
+      scheduleYear: 2026,
+      periodLabel: 'Desember 2026',
+      activeDay: 1,
+      groups: [],
+      drivers: [],
+      notes: [],
+      busArchive: [],
+      logs: []
+    };
+
+    function createDefaultState() {
+      const now = Date.now();
+      const defaultMonth = 12;
+      const defaultYear = 2026;
+      const daysCount = getDaysInMonth(defaultYear, defaultMonth);
+
+      const groups = JSON.parse(JSON.stringify(INITIAL_GROUPS)).map((g) => ({
+        ...g,
+        bus1Since: now,
+        bus2Since: now
+      }));
+
+      const drivers = INITIAL_DRIVERS_RAW.map((d, idx) => {
+        const schedule = generateRotation2Bis3Orang(d.roleIndex, daysCount);
+        const isScheduledWorkDay1 = schedule[1] === 'B1' || schedule[1] === 'B2';
+        const initialIsOn = d.id === 3 ? true : isScheduledWorkDay1;
+        const hoursAgo = ((idx % 5) + 1) * 3600 * 1000;
+        return {
+          ...d,
+          schedule,
+          isOn: initialIsOn,
+          statusSince: now - hoursAgo
+        };
+      });
+
+      return {
+        scheduleMonth: defaultMonth,
+        scheduleYear: defaultYear,
+        periodLabel: 'Desember 2026',
+        activeDay: 1,
+        groups,
+        drivers,
+        busArchive: [],
+        notes: [
+          {
+            id: now - 1000,
+            day: 1,
+            month: defaultMonth,
+            year: defaultYear,
+            driverId: 3,
+            driverName: 'ATANG',
+            body: 'C18031',
+            category: 'LAINNYA',
+            description: 'Masuk menggantikan jadwal darurat saat hari libur (On Call)'
+          }
+        ],
+        logs: [
+          {
+            id: now,
+            timestamp: now,
+            driverName: 'ATANG',
+            body: 'Grup 1 (Cadangan Libur)',
+            newStatus: 'ON',
+            prevDurationText: '00j 00m 00d',
+            complianceNote: '⚠️ BEKERJA SAAT JADWAL LIBUR (Tgl 1 Des 2026)'
+          }
+        ]
+      };
+    }
+
+    function normalizeGroupBusFields(groups) {
+      return groups.map((g) => ({
+        ...g,
+        bus1On: typeof g.bus1On === 'boolean' ? g.bus1On : true,
+        bus1Note: typeof g.bus1Note === 'string' ? g.bus1Note : '',
+        bus1OffStart: typeof g.bus1OffStart === 'string' ? g.bus1OffStart : '',
+        bus1OffEnd: typeof g.bus1OffEnd === 'string' ? g.bus1OffEnd : '',
+        bus1Since: g.bus1Since || Date.now(),
+        bus2On: typeof g.bus2On === 'boolean' ? g.bus2On : true,
+        bus2Note: typeof g.bus2Note === 'string' ? g.bus2Note : '',
+        bus2OffStart: typeof g.bus2OffStart === 'string' ? g.bus2OffStart : '',
+        bus2OffEnd: typeof g.bus2OffEnd === 'string' ? g.bus2OffEnd : '',
+        bus2Since: g.bus2Since || Date.now()
+      }));
+    }
+
+    // Helper: Cek apakah body bis tertentu sedang OFF pada tanggal tertentu (year, month, day)
+    function getBusOffInfoOnDate(groupId, slot, year, month, day) {
+      const grp = getGroupById(groupId);
+      const targetIso = toIsoDate(year, month, day);
+      const isBus1 = slot === 'bus1';
+      const busCode = isBus1 ? grp.bus1 : grp.bus2;
+      const currentIsOn = isBus1 ? grp.bus1On !== false : grp.bus2On !== false;
+      const currentStart = isBus1 ? grp.bus1OffStart : grp.bus2OffStart;
+      const currentEnd = isBus1 ? grp.bus1OffEnd : grp.bus2OffEnd;
+      const currentNote = isBus1 ? grp.bus1Note : grp.bus2Note;
+
+      // 1. Cek di arsip historis (mendukung tanggal mulai & tanggal selesai spesifik)
+      const archive = Array.isArray(appState.busArchive) ? appState.busArchive : [];
+      const matchedArchive = archive.find((ev) => {
+        const sameBus = (ev.groupId === groupId && ev.slot === slot) || ev.busCode === busCode;
+        if (!sameBus || !ev.startDate) return false;
+        if (ev.endDate) {
+          return targetIso >= ev.startDate && targetIso <= ev.endDate;
+        }
+        return targetIso >= ev.startDate;
+      });
+
+      if (matchedArchive) {
+        return {
+          isOff: true,
+          startDate: matchedArchive.startDate,
+          endDate: matchedArchive.endDate || '',
+          note: matchedArchive.note || currentNote || 'Perbaikan / Tidak Operasi'
+        };
+      }
+
+      // 2. Fallback jika status saat ini OFF tanpa entri arsip
+      if (!currentIsOn) {
+        if (currentStart) {
+          const inRange = currentEnd
+            ? targetIso >= currentStart && targetIso <= currentEnd
+            : targetIso >= currentStart;
+          if (inRange) {
+            return {
+              isOff: true,
+              startDate: currentStart,
+              endDate: currentEnd || '',
+              note: currentNote || 'Perbaikan / Tidak Operasi'
+            };
+          }
+        } else {
+          return {
+            isOff: true,
+            startDate: '',
+            endDate: '',
+            note: currentNote || 'Perbaikan / Tidak Operasi'
+          };
+        }
+      }
+
+      return { isOff: false, startDate: '', endDate: '', note: '' };
+    }
+
+    function formatBusOffRangeText(startDate, endDate) {
+      if (!startDate) return '';
+      if (endDate && endDate !== startDate) {
+        return `${formatIsoDateID(startDate)} s/d ${formatIsoDateID(endDate)}`;
+      }
+      if (endDate && endDate === startDate) {
+        return `${formatIsoDateID(startDate)}`;
+      }
+      return `Mulai ${formatIsoDateID(startDate)}`;
+    }
+
+    // Migrasi arsip lama agar mendukung full ISO date (YYYY-MM-DD), tahun, bulan, dan tanggal
+    function normalizeBusArchiveEntries(archiveList, fallbackYear, fallbackMonth) {
+      if (!Array.isArray(archiveList)) return [];
+      return archiveList.map((item) => {
+        const y = Number(item.startYear) || fallbackYear;
+        const m = Number(item.startMonth) || fallbackMonth;
+        const d = Number(item.startDay) || 1;
+        const startDate = item.startDate || toIsoDate(y, m, d);
+
+        let endDate = item.endDate || null;
+        if (!endDate && item.endDay !== null && item.endDay !== undefined) {
+          const ey = Number(item.endYear) || y;
+          const em = Number(item.endMonth) || m;
+          const ed = Number(item.endDay) || d;
+          endDate = toIsoDate(ey, em, ed);
+        }
+
+        const parsedStart = startDate.split('-');
+        return {
+          ...item,
+          startDate,
+          endDate,
+          startYear: Number(parsedStart[0]) || y,
+          startMonth: Number(parsedStart[1]) || m,
+          startDay: Number(parsedStart[2]) || d
+        };
+      });
+    }
+
+    function initAppState() {
+      const saved =
+        localStorage.getItem(STORAGE_KEY) ||
+        localStorage.getItem('cbu_bus_driver_schedule_2bis3org_dec2026_v4') ||
+        localStorage.getItem('cbu_bus_driver_schedule_2bis3org_dec2026_v3');
+
+      if (saved) {
+        try {
+          const parsed = JSON.parse(saved);
+          if (parsed && Array.isArray(parsed.drivers) && Array.isArray(parsed.groups) && parsed.drivers.length > 0) {
+            const schedMonth = Number(parsed.scheduleMonth) || 12;
+            const schedYear = Number(parsed.scheduleYear) || 2026;
+            const periodLabel = parsed.periodLabel || `${MONTH_NAMES_ID[schedMonth]} ${schedYear}`;
+            const maxDays = getDaysInMonth(schedYear, schedMonth);
+
+            parsed.scheduleMonth = schedMonth;
+            parsed.scheduleYear = schedYear;
+            parsed.periodLabel = periodLabel;
+            parsed.activeDay = Math.max(1, Math.min(maxDays, Number(parsed.activeDay) || 1));
+
+            if (!Array.isArray(parsed.notes)) parsed.notes = [];
+            parsed.groups = normalizeGroupBusFields(parsed.groups);
+            parsed.busArchive = normalizeBusArchiveEntries(parsed.busArchive, schedYear, schedMonth);
+
+            // Sinkronkan tanggal mulai/selesai OFF dari arsip aktif apabila belum terisi di objek group
+            parsed.groups.forEach((g) => {
+              const openB1 = parsed.busArchive.find((a) => a.groupId === g.id && a.slot === 'bus1' && !a.endDate);
+              if (g.bus1On === false && openB1 && !g.bus1OffStart) {
+                g.bus1OffStart = openB1.startDate;
+              }
+              const openB2 = parsed.busArchive.find((a) => a.groupId === g.id && a.slot === 'bus2' && !a.endDate);
+              if (g.bus2On === false && openB2 && !g.bus2OffStart) {
+                g.bus2OffStart = openB2.startDate;
+              }
+            });
+
+            // Pastikan setiap driver memiliki jadwal lengkap sampai hari ke-31 jika user berganti bulan
+            parsed.drivers = parsed.drivers.map((drv) => {
+              const sched = { ...(drv.schedule || {}) };
+              for (let d = 1; d <= 31; d++) {
+                if (!sched[d]) {
+                  const block = Math.floor((d - 1) / 6) % 3;
+                  const state = ((Number(drv.roleIndex) || 0) + block) % 3;
+                  sched[d] = state === 0 ? 'B1' : state === 1 ? 'B2' : 'L';
+                }
+              }
+              return { ...drv, schedule: sched };
+            });
+
+            appState = parsed;
+            saveState();
+            return;
+          }
+        } catch (e) {
+          console.error('Gagal membaca localStorage, menggunakan data default:', e);
+        }
+      }
+      appState = createDefaultState();
+      saveState();
+    }
+
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+    }
+
+    function getGroupById(groupId) {
+      return appState.groups.find((g) => g.id === Number(groupId)) || {
+        id: groupId,
+        name: `Grup ${groupId}`,
+        bus1: '-',
+        bus1On: true,
+        bus1Note: '',
+        bus1OffStart: '',
+        bus1OffEnd: '',
+        bus2: '-',
+        bus2On: true,
+        bus2Note: '',
+        bus2OffStart: '',
+        bus2OffEnd: ''
+      };
+    }
+
+    function getAssignmentDisplay(driver, day) {
+      const code = driver.schedule[day] || 'L';
+      const grp = getGroupById(driver.groupId);
+      const year = Number(appState.scheduleYear) || 2026;
+      const month = Number(appState.scheduleMonth) || 12;
+
+      if (code === 'B1') {
+        const offInfo = getBusOffInfoOnDate(grp.id, 'bus1', year, month, day);
+        return {
+          code: 'B1',
+          label: grp.bus1,
+          isWork: true,
+          busIsOn: !offInfo.isOff,
+          busNote: offInfo.isOff ? offInfo.note : (grp.bus1Note || ''),
+          busOffStart: offInfo.startDate,
+          busOffEnd: offInfo.endDate
+        };
+      }
+      if (code === 'B2') {
+        const offInfo = getBusOffInfoOnDate(grp.id, 'bus2', year, month, day);
+        return {
+          code: 'B2',
+          label: grp.bus2,
+          isWork: true,
+          busIsOn: !offInfo.isOff,
+          busNote: offInfo.isOff ? offInfo.note : (grp.bus2Note || ''),
+          busOffStart: offInfo.startDate,
+          busOffEnd: offInfo.endDate
+        };
+      }
+      return { code: 'L', label: 'L', isWork: false, busIsOn: true, busNote: '', busOffStart: '', busOffEnd: '' };
+    }
+
+    /**
+     * ============================================================================
+     * FITUR EDIT NAMA BULAN & TAHUN JADWAL
+     * ============================================================================
+     */
+    function openPeriodModal() {
+      const monthSel = document.getElementById('editPeriodMonth');
+      const yearInput = document.getElementById('editPeriodYear');
+      const customLabelInput = document.getElementById('editPeriodCustomLabel');
+
+      monthSel.value = Number(appState.scheduleMonth) || 12;
+      yearInput.value = Number(appState.scheduleYear) || 2026;
+      customLabelInput.value = getPeriodDisplayName();
+      document.getElementById('periodRegenerateRotation').checked = false;
+
+      updatePeriodPreview(false);
+
+      const modal = document.getElementById('periodModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closePeriodModal() {
+      const modal = document.getElementById('periodModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function updatePeriodPreview(autoUpdateLabel = true) {
+      const m = Number(document.getElementById('editPeriodMonth').value) || 12;
+      const y = Number(document.getElementById('editPeriodYear').value) || 2026;
+      const daysInM = getDaysInMonth(y, m);
+      const standardLabel = `${MONTH_NAMES_ID[m]} ${y}`;
+
+      if (autoUpdateLabel) {
+        document.getElementById('editPeriodCustomLabel').value = standardLabel;
+      }
+
+      const firstDayName = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'][new Date(y, m - 1, 1).getDay()];
+      document.getElementById('periodCalendarInfo').textContent =
+        `Kalender: ${MONTH_NAMES_ID[m]} ${y} memiliki ${daysInM} hari (Tanggal 1 jatuh pada hari ${firstDayName}).`;
+    }
+
+    function savePeriodForm(e) {
+      e.preventDefault();
+      const newMonth = Number(document.getElementById('editPeriodMonth').value);
+      const newYear = Number(document.getElementById('editPeriodYear').value);
+      const customLabel = document.getElementById('editPeriodCustomLabel').value.trim();
+      const shouldRegenerate = document.getElementById('periodRegenerateRotation').checked;
+
+      if (!newMonth || newYear < 2000 || newYear > 2100) {
+        showToast('Harap masukkan bulan dan tahun yang valid (2000–2100).', 'error');
+        return;
+      }
+
+      const maxDays = getDaysInMonth(newYear, newMonth);
+      appState.scheduleMonth = newMonth;
+      appState.scheduleYear = newYear;
+      appState.periodLabel = customLabel || `${MONTH_NAMES_ID[newMonth]} ${newYear}`;
+      if (appState.activeDay > maxDays) {
+        appState.activeDay = maxDays;
+      }
+
+      if (shouldRegenerate) {
+        appState.drivers.forEach((drv) => {
+          drv.schedule = generateRotation2Bis3Orang(drv.roleIndex, 31);
+        });
+      }
+
+      saveState();
+      closePeriodModal();
+      syncPeriodUI();
+      renderAll();
+
+      showToast(
+        `Periode jadwal berhasil diubah ke ${appState.periodLabel} (${maxDays} hari)${shouldRegenerate ? ' dengan rotasi baru' : ''}!`,
+        'success'
+      );
+    }
+
+    function syncPeriodUI() {
+      const periodName = getPeriodDisplayName();
+      const shortName = getPeriodShortName();
+      const maxDays = getDaysInMonth(appState.scheduleYear, appState.scheduleMonth);
+
+      document.title = `Program Jadwal Pengemudi Bis CBU - ${periodName}`;
+      const headerBadge = document.getElementById('headerPeriodBadge');
+      if (headerBadge) headerBadge.textContent = periodName;
+
+      const tabMat = document.getElementById('tabMatrixLabel');
+      if (tabMat) tabMat.textContent = `Matriks Jadwal (1–${maxDays} ${shortName})`;
+
+      const notesHeader = document.getElementById('notesPeriodHeader');
+      if (notesHeader) notesHeader.textContent = periodName;
+
+      const archQuick = document.getElementById('archQuickCurrentLabel');
+      if (archQuick) archQuick.textContent = periodName;
+
+      populateActiveDaySelect();
+      populateNoteFiltersAndDropdowns();
+      buildMatrixHeader();
+      highlightActiveDayHeader();
+    }
+
+    /**
+     * ============================================================================
+     * FORMATTER DURASI REAL-TIME & CEK KESESUAIAN JADWAL + STATUS BODY BIS
+     * ============================================================================
+     */
+    function formatDuration(ms) {
+      if (ms < 0) ms = 0;
+      const totalSeconds = Math.floor(ms / 1000);
+      const days = Math.floor(totalSeconds / 86400);
+      const hours = Math.floor((totalSeconds % 86400) / 3600);
+      const minutes = Math.floor((totalSeconds % 3600) / 60);
+      const seconds = totalSeconds % 60;
+
+      const pad = (n) => String(n).padStart(2, '0');
+      if (days > 0) {
+        return `${days} Hari ${pad(hours)}j ${pad(minutes)}m ${pad(seconds)}d`;
+      }
+      return `${pad(hours)}j ${pad(minutes)}m ${pad(seconds)}d`;
+    }
+
+    function formatTimestampWIB(ts) {
+      const date = new Date(ts);
+      return date.toLocaleString('id-ID', {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit'
+      }) + ' WIB';
+    }
+
+    function checkScheduleCompliance(driver, day) {
+      const assign = getAssignmentDisplay(driver, day);
+      const periodShort = getPeriodShortName();
+
+      if (assign.isWork && !assign.busIsOn) {
+        const dateRange = formatBusOffRangeText(assign.busOffStart, assign.busOffEnd);
+        const dateTag = dateRange ? ` [${dateRange}]` : '';
+        const reason = assign.busNote ? ` (${assign.busNote})` : '';
+        if (driver.isOn) {
+          return {
+            isMismatch: true,
+            isBusOff: true,
+            label: `🔧 BIS ${assign.label} OFF${assign.busOffStart ? ' (' + formatIsoDateID(assign.busOffStart) + ')' : ''}`,
+            detail: `Bis ${assign.label} tidak operasi${dateTag}${reason}, namun tombol sopir masih ON`
+          };
+        } else {
+          return {
+            isMismatch: false,
+            isBusOff: true,
+            label: `🔧 Bis ${assign.label} OFF${assign.busOffStart ? ' (' + formatIsoDateID(assign.busOffStart) + ')' : ''}`,
+            detail: `Bis ${assign.label} tidak operasi${dateTag}${reason}`
+          };
+        }
+      }
+
+      if (driver.isOn && !assign.isWork) {
+        return {
+          isMismatch: true,
+          isBusOff: false,
+          label: '⚠️ BEKERJA SAAT LIBUR',
+          detail: `Jadwal Tgl ${day} ${periodShort}: LIBUR (L), tapi tombol ON`
+        };
+      }
+      if (!driver.isOn && assign.isWork) {
+        return {
+          isMismatch: true,
+          isBusOff: false,
+          label: '⚠️ OFF SAAT JADWAL KERJA',
+          detail: `Jadwal Tgl ${day} ${periodShort}: Pegang Bis ${assign.label}, tapi tombol OFF`
+        };
+      }
+      return {
+        isMismatch: false,
+        isBusOff: false,
+        label: assign.isWork ? `✅ Sesuai (Bis ${assign.label})` : '✅ Sesuai (Libur)',
+        detail: assign.isWork ? `Sesuai jadwal Tgl ${day} ${periodShort}: Bis ${assign.label}` : `Sesuai jadwal Tgl ${day} ${periodShort}: Libur`
+      };
+    }
+
+    /**
+     * ============================================================================
+     * KONTROL ON/OFF BODY BIS, TANGGAL TIDAK OPERASI & KETERANGAN PERBAIKAN
+     * ============================================================================
+     */
+    function openBusStatusModal(groupId, slot) {
+      const grp = getGroupById(groupId);
+      const isBus1 = slot === 'bus1';
+      const busCode = isBus1 ? grp.bus1 : grp.bus2;
+      const busIsOn = isBus1 ? grp.bus1On !== false : grp.bus2On !== false;
+      const busNote = isBus1 ? (grp.bus1Note || '') : (grp.bus2Note || '');
+      const busOffStart = isBus1 ? (grp.bus1OffStart || '') : (grp.bus2OffStart || '');
+      const busOffEnd = isBus1 ? (grp.bus1OffEnd || '') : (grp.bus2OffEnd || '');
+
+      const defaultIso = toIsoDate(
+        Number(appState.scheduleYear) || 2026,
+        Number(appState.scheduleMonth) || 12,
+        Number(appState.activeDay) || 1
+      );
+
+      document.getElementById('editBusGroupId').value = grp.id;
+      document.getElementById('editBusSlot').value = slot;
+      document.getElementById('busModalTitle').textContent = `Kontrol Body Bis ${busCode}`;
+      document.getElementById('busModalInfo').textContent = `${busCode} (${grp.name} • ${isBus1 ? 'Bis 1' : 'Bis 2'})`;
+
+      const badge = document.getElementById('busModalCurrentBadge');
+      if (busIsOn) {
+        badge.className = 'px-2.5 py-1 rounded-full text-xs font-extrabold bg-emerald-100 text-emerald-800';
+        badge.textContent = '🟢 ON (OPERASI)';
+      } else {
+        badge.className = 'px-2.5 py-1 rounded-full text-xs font-extrabold bg-red-600 text-white';
+        badge.textContent = '🔴 OFF (TIDAK OPERASI)';
+      }
+
+      const radios = document.querySelectorAll('input[name="busIsOnRadio"]');
+      radios.forEach((r) => {
+        r.checked = r.value === String(busIsOn);
+      });
+
+      document.getElementById('editBusOffStartDate').value = busOffStart || defaultIso;
+      document.getElementById('editBusOffEndDate').value = busOffEnd || '';
+      document.getElementById('editBusNote').value = busNote;
+      onBusRadioChange();
+
+      const modal = document.getElementById('busStatusModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeBusModal() {
+      const modal = document.getElementById('busStatusModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function onBusRadioChange() {
+      const selected = document.querySelector('input[name="busIsOnRadio"]:checked')?.value === 'true';
+      const presets = document.getElementById('busRepairPresets');
+      const noteInput = document.getElementById('editBusNote');
+      const noteLabel = document.getElementById('busNoteLabel');
+      const startInput = document.getElementById('editBusOffStartDate');
+      const startLabel = document.getElementById('busOffStartLabel');
+      const endLabel = document.getElementById('busOffEndLabel');
+      const dateSection = document.getElementById('busOffDateSection');
+
+      if (selected) {
+        presets.classList.add('opacity-50');
+        dateSection.className = 'bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2.5';
+        startLabel.textContent = 'Tgl Mulai OFF Sebelumnya';
+        endLabel.textContent = 'Tanggal Kembali ON';
+        startInput.required = false;
+        noteLabel.textContent = 'Keterangan Kondisi Bis (Opsional saat ON)';
+        noteInput.required = false;
+      } else {
+        presets.classList.remove('opacity-50');
+        dateSection.className = 'bg-red-50/70 border border-red-200 rounded-xl p-3 space-y-2.5';
+        startLabel.textContent = 'Tanggal Mulai OFF *';
+        endLabel.textContent = 'Selesai / Estimasi ON';
+        startInput.required = true;
+        noteLabel.textContent = 'Keterangan Alasan Perbaikan Bis (Wajib saat OFF) *';
+        noteInput.required = true;
+      }
+    }
+
+    function setBusNotePreset(text) {
+      const offRadio = document.querySelector('input[name="busIsOnRadio"][value="false"]');
+      if (offRadio) {
+        offRadio.checked = true;
+        onBusRadioChange();
+      }
+      const noteInput = document.getElementById('editBusNote');
+      noteInput.value = text;
+      noteInput.focus();
+    }
+
+    function saveBusStatusForm(e) {
+      e.preventDefault();
+      const groupId = Number(document.getElementById('editBusGroupId').value);
+      const slot = document.getElementById('editBusSlot').value;
+      const newIsOn = document.querySelector('input[name="busIsOnRadio"]:checked')?.value === 'true';
+      const noteText = document.getElementById('editBusNote').value.trim();
+
+      const activeDay = Number(appState.activeDay) || 1;
+      const activeYear = Number(appState.scheduleYear) || 2026;
+      const activeMonth = Number(appState.scheduleMonth) || 12;
+      const defaultIso = toIsoDate(activeYear, activeMonth, activeDay);
+
+      const offStartDate = document.getElementById('editBusOffStartDate').value || defaultIso;
+      const offEndDateRaw = document.getElementById('editBusOffEndDate').value;
+      const offEndDate = offEndDateRaw ? (offEndDateRaw >= offStartDate ? offEndDateRaw : offStartDate) : '';
+
+      if (!newIsOn && !offStartDate) {
+        showToast('Harap pilih tanggal armada mulai tidak operasi!', 'error');
+        return;
+      }
+      if (!newIsOn && !noteText) {
+        showToast('Harap isi keterangan perbaikan jika body bis disetel OFF!', 'error');
+        return;
+      }
+
+      const grp = appState.groups.find((g) => g.id === groupId);
+      if (!grp) return;
+
+      const isBus1 = slot === 'bus1';
+      const busCode = isBus1 ? grp.bus1 : grp.bus2;
+      const prevIsOn = isBus1 ? grp.bus1On !== false : grp.bus2On !== false;
+      const prevSince = isBus1 ? (grp.bus1Since || Date.now()) : (grp.bus2Since || Date.now());
+      const now = Date.now();
+      const prevDurStr = formatDuration(now - prevSince);
+
+      if (isBus1) {
+        grp.bus1On = newIsOn;
+        grp.bus1Note = noteText;
+        grp.bus1OffStart = newIsOn ? '' : offStartDate;
+        grp.bus1OffEnd = newIsOn ? '' : offEndDate;
+        if (prevIsOn !== newIsOn) grp.bus1Since = now;
+      } else {
+        grp.bus2On = newIsOn;
+        grp.bus2Note = noteText;
+        grp.bus2OffStart = newIsOn ? '' : offStartDate;
+        grp.bus2OffEnd = newIsOn ? '' : offEndDate;
+        if (prevIsOn !== newIsOn) grp.bus2Since = now;
+      }
+
+      // Catat otomatis ke Arsip Bis Tidak Operasi (dengan tanggal mulai & selesai spesifik)
+      if (!Array.isArray(appState.busArchive)) appState.busArchive = [];
+      const startParts = offStartDate.split('-');
+      const startYear = Number(startParts[0]) || activeYear;
+      const startMonth = Number(startParts[1]) || activeMonth;
+      const startDay = Number(startParts[2]) || activeDay;
+
+      if (!newIsOn) {
+        const openEntry = appState.busArchive.find(
+          (a) => a.groupId === groupId && a.slot === slot && !a.endDate
+        );
+        if (openEntry) {
+          openEntry.note = noteText;
+          openEntry.busCode = busCode;
+          openEntry.startDate = offStartDate;
+          openEntry.endDate = offEndDate || null;
+          openEntry.startYear = startYear;
+          openEntry.startMonth = startMonth;
+          openEntry.startDay = startDay;
+        } else {
+          appState.busArchive.unshift({
+            id: now + Math.floor(Math.random() * 1000),
+            groupId: grp.id,
+            groupName: grp.name,
+            slot,
+            busCode,
+            startDate: offStartDate,
+            endDate: offEndDate || null,
+            startYear,
+            startMonth,
+            startDay,
+            note: noteText,
+            createdAt: now
+          });
+        }
+      } else if (prevIsOn === false && newIsOn === true) {
+        const openEntry = appState.busArchive.find(
+          (a) => a.groupId === groupId && a.slot === slot && !a.endDate
+        );
+        const closeDate = offEndDate || (defaultIso >= (openEntry?.startDate || offStartDate) ? defaultIso : (openEntry?.startDate || offStartDate));
+        if (openEntry) {
+          openEntry.endDate = closeDate;
+          if (noteText) {
+            openEntry.note = `${openEntry.note} [Selesai: ${noteText}]`;
+          }
+        }
+      }
+
+      const dateRangeDisplay = formatBusOffRangeText(offStartDate, offEndDate);
+
+      appState.logs.unshift({
+        id: now + Math.random(),
+        timestamp: now,
+        driverName: `🚌 BODY BIS ${busCode}`,
+        body: `${grp.name} (${isBus1 ? 'Bis 1' : 'Bis 2'})`,
+        newStatus: newIsOn ? 'ON' : 'OFF',
+        prevDurationText: `${prevDurStr} (${prevIsOn ? 'Operasi' : 'Perbaikan'})`,
+        complianceNote: newIsOn
+          ? `✅ Unit Bis ${busCode} Selesai Perbaikan / Kembali Operasi${offEndDate ? ' (Tgl ' + formatIsoDateID(offEndDate) + ')' : ''}${noteText ? ' (' + noteText + ')' : ''}`
+          : `⚠️ Bis ${busCode} OFF (${dateRangeDisplay}): ${noteText}`
+      });
+
+      if (appState.logs.length > 150) appState.logs.pop();
+
+      saveState();
+      closeBusModal();
+      renderAll();
+
+      if (newIsOn) {
+        showToast(`Body Bis ${busCode} (${grp.name}) diubah ke ON (Siap Beroperasi).`, 'success');
+      } else {
+        showToast(`🔧 Body Bis ${busCode} (${grp.name}) tidak operasi (${dateRangeDisplay}): ${noteText}`, 'error');
+      }
+    }
+
+    /**
+     * ============================================================================
+     * RENDER HEADER & DROPDOWN TANGGAL DINAMIS SESUAI BULAN & TAHUN
+     * ============================================================================
+     */
+    function buildMatrixHeader() {
+      const thead = document.getElementById('matrixTableHead');
+      if (!thead) return;
+      const year = Number(appState.scheduleYear) || 2026;
+      const month = Number(appState.scheduleMonth) || 12;
+      const daysCount = getDaysInMonth(year, month);
+      const dayNamesMin = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
+      const shortPeriod = getPeriodShortName();
+
+      let dayHeaders = '';
+      for (let d = 1; d <= daysCount; d++) {
+        const dateObj = new Date(year, month - 1, d);
+        const dayIdx = dateObj.getDay();
+        const isWeekend = dayIdx === 0 || dayIdx === 6;
+        dayHeaders += `
+          <th id="th-day-${d}" onclick="setActiveDay(${d})" title="Klik untuk menjadikan Tgl ${d} ${shortPeriod} sebagai hari aktif pengecekan ON/OFF" class="py-2 px-1 text-center font-bold border-b border-r border-slate-700 min-w-[54px] cursor-pointer hover:bg-blue-700 transition ${isWeekend ? 'bg-slate-800 text-amber-300' : 'bg-slate-900'}">
+            <div class="text-[10px] font-normal opacity-80">${dayNamesMin[dayIdx]}</div>
+            <div class="text-xs font-extrabold">${d}</div>
+          </th>
+        `;
+      }
+
+      thead.innerHTML = `
+        <tr>
+          <th class="sticky-col-no bg-slate-900 py-3 px-2 text-center font-bold border-b border-r border-slate-700 w-[40px] min-w-[40px]">NO</th>
+          <th class="sticky-col-group bg-slate-900 py-3 px-2.5 font-bold border-b border-r border-slate-700 w-[155px] min-w-[155px]">GRUP &amp; ON/OFF BODY BIS<br><span class="text-[10px] font-normal text-amber-300">(Klik Body Bis untuk ON/OFF)</span></th>
+          <th class="sticky-col-driver bg-slate-900 py-3 px-3 font-bold border-b border-r border-slate-700 w-[160px] min-w-[160px]">NAMA PENGEMUDI<br><span class="text-[10px] font-normal text-slate-400">(Klik nama untuk edit)</span></th>
+          <th class="sticky-col-toggle bg-slate-900 py-3 px-2 text-center font-bold border-b border-r border-slate-700 w-[93px] min-w-[93px]">SOPIR<br>ON / OFF</th>
+          <th class="sticky-col-timer bg-slate-900 py-3 px-3 font-bold border-b border-r border-slate-700 w-[225px] min-w-[225px]">LAMA KERJA / LIBUR<br><span class="text-[10px] font-normal text-amber-300">(Live &amp; Status Unit Bis)</span></th>
+          ${dayHeaders}
+          <th class="py-3 px-2 text-center font-bold border-b border-r border-slate-700 min-w-[54px] bg-emerald-950 text-emerald-300">TOT<br>KERJA</th>
+          <th class="py-3 px-2 text-center font-bold border-b border-r border-slate-700 min-w-[54px] bg-rose-950 text-rose-300">TOT<br>LIBUR</th>
+          <th class="py-3 px-3 text-left font-bold border-b border-r border-slate-700 min-w-[250px] bg-amber-950 text-amber-200">CATATAN &amp; TGL TIDAK OPERASI<br><span class="text-[10px] font-normal text-amber-300/90">(Izin / Sakit / Tgl Unit OFF)</span></th>
+          <th class="py-3 px-2 text-center font-bold border-b border-slate-700 min-w-[50px] bg-slate-900">EDIT</th>
+        </tr>
+      `;
+    }
+
+    function populateActiveDaySelect() {
+      const select = document.getElementById('activeDaySelect');
+      const dayNames = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+      const year = Number(appState.scheduleYear) || 2026;
+      const month = Number(appState.scheduleMonth) || 12;
+      const daysCount = getDaysInMonth(year, month);
+      const shortPeriod = getPeriodShortName();
+
+      if (Number(appState.activeDay) > daysCount) {
+        appState.activeDay = daysCount;
+      }
+
+      select.innerHTML = '';
+      for (let d = 1; d <= daysCount; d++) {
+        const dt = new Date(year, month - 1, d);
+        const opt = document.createElement('option');
+        opt.value = d;
+        opt.textContent = `${d} ${shortPeriod} (${dayNames[dt.getDay()]})`;
+        if (d === Number(appState.activeDay)) opt.selected = true;
+        select.appendChild(opt);
+      }
+
+      document.getElementById('syncBtnDay').textContent = appState.activeDay;
+      const monLabel = document.getElementById('monActiveDayLabel');
+      if (monLabel) monLabel.textContent = `${appState.activeDay} ${getPeriodDisplayName()}`;
+    }
+
+    function setActiveDay(dayVal) {
+      const maxDays = getDaysInMonth(appState.scheduleYear, appState.scheduleMonth);
+      const d = Math.max(1, Math.min(maxDays, Number(dayVal)));
+      appState.activeDay = d;
+      saveState();
+      populateActiveDaySelect();
+      highlightActiveDayHeader();
+      renderAll();
+    }
+
+    function changeActiveDay(delta) {
+      const maxDays = getDaysInMonth(appState.scheduleYear, appState.scheduleMonth);
+      let next = Number(appState.activeDay) + delta;
+      if (next < 1) next = maxDays;
+      if (next > maxDays) next = 1;
+      setActiveDay(next);
+    }
+
+    function highlightActiveDayHeader() {
+      const maxDays = getDaysInMonth(appState.scheduleYear, appState.scheduleMonth);
+      for (let d = 1; d <= maxDays; d++) {
+        const th = document.getElementById(`th-day-${d}`);
+        if (!th) continue;
+        if (d === Number(appState.activeDay)) {
+          th.classList.add('ring-2', 'ring-amber-400', 'bg-blue-700', 'text-white');
+        } else {
+          th.classList.remove('ring-2', 'ring-amber-400', 'bg-blue-700', 'text-white');
+        }
+      }
+    }
+
+    function updateKPIs() {
+      const day = Number(appState.activeDay);
+      const totalDrivers = appState.drivers.length;
+
+      let busOnCount = 0;
+      let busOffCount = 0;
+      appState.groups.forEach((g) => {
+        if (g.bus1On !== false) busOnCount++;
+        else busOffCount++;
+        if (g.bus2On !== false) busOnCount++;
+        else busOffCount++;
+      });
+
+      let scheduledWork = 0;
+      let scheduledOff = 0;
+      let onCount = 0;
+      let offCount = 0;
+      let mismatchCount = 0;
+
+      appState.drivers.forEach((drv) => {
+        const code = drv.schedule[day];
+        if (code === 'B1' || code === 'B2') scheduledWork++;
+        else scheduledOff++;
+
+        if (drv.isOn) onCount++;
+        else offCount++;
+
+        if (checkScheduleCompliance(drv, day).isMismatch) {
+          mismatchCount++;
+        }
+      });
+
+      document.getElementById('kpiBusOnCount').textContent = `${busOnCount} ON`;
+      document.getElementById('kpiBusOffCount').textContent = `${busOffCount} OFF / Perbaikan`;
+      document.getElementById('kpiFleetSub').textContent =
+        busOffCount > 0
+          ? `⚠️ ${busOffCount} armada tidak operasi • Klik kelola`
+          : `16 Bis Siap Operasi • Klik kelola unit`;
+
+      const busBadge = document.getElementById('tabBusOffBadge');
+      if (busBadge) {
+        if (busOffCount > 0) {
+          busBadge.textContent = `${busOffCount} OFF`;
+          busBadge.classList.remove('hidden');
+        } else {
+          busBadge.classList.add('hidden');
+        }
+      }
+
+      document.getElementById('kpiDriverCount').textContent = totalDrivers;
+      document.getElementById('kpiScheduledToday').textContent = `Jadwal Tgl ${day} ${getPeriodShortName()}: ${scheduledWork} Kerja, ${scheduledOff} Libur`;
+      document.getElementById('kpiOnCount').textContent = onCount;
+      document.getElementById('kpiOffCount').textContent = `${offCount} OFF`;
+      document.getElementById('kpiMismatchCount').textContent = mismatchCount;
+
+      const mismatchCard = document.getElementById('kpiMismatchCard');
+      const mismatchBadge = document.getElementById('kpiMismatchBadge');
+      const mismatchIcon = document.getElementById('kpiMismatchIcon');
+
+      if (mismatchCount > 0) {
+        mismatchCard.classList.remove('border-slate-200');
+        mismatchCard.classList.add('border-red-500', 'bg-red-50/40', 'alert-pulse');
+        mismatchBadge.className = 'text-xs font-bold text-red-700 bg-red-100 px-2 py-0.5 rounded-full';
+        mismatchBadge.textContent = `${mismatchCount} Alert Jadwal/Unit!`;
+        mismatchIcon.className = 'w-12 h-12 rounded-2xl bg-red-100 text-red-600 flex items-center justify-center shrink-0';
+      } else {
+        mismatchCard.classList.add('border-slate-200');
+        mismatchCard.classList.remove('border-red-500', 'bg-red-50/40', 'alert-pulse');
+        mismatchBadge.className = 'text-xs font-bold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full';
+        mismatchBadge.textContent = 'Semua Sesuai';
+        mismatchIcon.className = 'w-12 h-12 rounded-2xl bg-slate-100 text-slate-500 flex items-center justify-center shrink-0';
+      }
+    }
+
+    function toggleMismatchFilter() {
+      switchTab('matrix');
+      const select = document.getElementById('filterStatus');
+      select.value = select.value === 'MISMATCH' ? 'ALL' : 'MISMATCH';
+      renderMatrix();
+    }
+
+    /**
+     * Render Tabel Matriks Jadwal Bulanan (1 - 28/29/30/31 sesuai Bulan & Tahun)
+     */
+    function renderMatrix() {
+      const tbody = document.getElementById('matrixTableBody');
+      const tfoot = document.getElementById('matrixTableFoot');
+      const search = document.getElementById('searchInput').value.trim().toUpperCase();
+      const filterGroup = document.getElementById('filterGroup').value;
+      const filterStatus = document.getElementById('filterStatus').value;
+      const activeDay = Number(appState.activeDay);
+      const year = Number(appState.scheduleYear) || 2026;
+      const month = Number(appState.scheduleMonth) || 12;
+      const daysCount = getDaysInMonth(year, month);
+      const shortPeriod = getPeriodShortName();
+      const now = Date.now();
+
+      const sortedDrivers = [...appState.drivers].sort((a, b) => {
+        if (a.groupId !== b.groupId) return a.groupId - b.groupId;
+        return a.roleIndex - b.roleIndex;
+      });
+
+      const filteredDrivers = sortedDrivers.filter((drv) => {
+        const grp = getGroupById(drv.groupId);
+        const matchSearch =
+          !search ||
+          drv.name.toUpperCase().includes(search) ||
+          grp.name.toUpperCase().includes(search) ||
+          grp.bus1.toUpperCase().includes(search) ||
+          grp.bus2.toUpperCase().includes(search) ||
+          (grp.bus1Note || '').toUpperCase().includes(search) ||
+          (grp.bus2Note || '').toUpperCase().includes(search);
+        const matchGroup = filterGroup === 'ALL' || String(drv.groupId) === filterGroup;
+        const compliance = checkScheduleCompliance(drv, activeDay);
+
+        let matchStatus = true;
+        if (filterStatus === 'ON') matchStatus = drv.isOn === true;
+        else if (filterStatus === 'OFF') matchStatus = drv.isOn === false;
+        else if (filterStatus === 'MISMATCH') matchStatus = compliance.isMismatch || compliance.isBusOff;
+
+        return matchSearch && matchGroup && matchStatus;
+      });
+
+      if (filteredDrivers.length === 0) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="${daysCount + 8}" class="py-10 text-center text-slate-500 font-medium">
+              Tidak ada data pengemudi yang sesuai dengan filter pencarian saat ini.
+            </td>
+          </tr>
+        `;
+      } else {
+        const roleLabels = ['Personil A', 'Personil B', 'Personil C'];
+        tbody.innerHTML = filteredDrivers
+          .map((drv, idx) => {
+            const grp = getGroupById(drv.groupId);
+            const bus1On = grp.bus1On !== false;
+            const bus2On = grp.bus2On !== false;
+            const compliance = checkScheduleCompliance(drv, activeDay);
+            const isGroupStart = drv.roleIndex === 0 && filterGroup === 'ALL' && !search && filterStatus === 'ALL';
+            const groupBorderTop = isGroupStart && idx > 0 ? 'border-t-2 border-slate-400' : '';
+
+            const isEvenGroup = drv.groupId % 2 === 0;
+            const rowBg = compliance.isMismatch
+              ? 'bg-red-50/85 hover:bg-red-100/75'
+              : compliance.isBusOff
+              ? 'bg-amber-50/75 hover:bg-amber-100/60'
+              : isEvenGroup
+              ? 'bg-slate-50/80 hover:bg-blue-50/40'
+              : 'bg-white hover:bg-blue-50/40';
+
+            const stickyBg = compliance.isMismatch
+              ? 'bg-red-50'
+              : compliance.isBusOff
+              ? 'bg-amber-50'
+              : isEvenGroup
+              ? 'bg-slate-50'
+              : 'bg-white';
+
+            let totalK = 0;
+            let totalL = 0;
+            let dayCellsHtml = '';
+
+            for (let d = 1; d <= daysCount; d++) {
+              const code = drv.schedule[d] || 'L';
+              let cellLabel = 'L';
+              let badgeClass = 'bg-rose-100 text-rose-800 border-rose-200 hover:bg-rose-200';
+              let cellTitle = `Tgl ${d} ${shortPeriod}: Libur (L) — Klik untuk ubah`;
+
+              if (code === 'B1') {
+                totalK++;
+                cellLabel = grp.bus1;
+                const offInfo1 = getBusOffInfoOnDate(grp.id, 'bus1', year, month, d);
+                if (offInfo1.isOff) {
+                  const rng1 = formatBusOffRangeText(offInfo1.startDate, offInfo1.endDate);
+                  badgeClass = 'bg-red-100 text-red-800 border-red-400 line-through hover:bg-red-200';
+                  cellTitle = `Tgl ${d} ${shortPeriod}: Bis ${grp.bus1} TIDAK OPERASI${rng1 ? ' (' + rng1 + ')' : ''} — ${offInfo1.note}`;
+                } else {
+                  badgeClass = 'bg-emerald-100 text-emerald-900 border-emerald-300 hover:bg-emerald-200';
+                  cellTitle = `Tgl ${d} ${shortPeriod}: Bis ${grp.bus1} (ON) — Klik untuk ubah`;
+                }
+              } else if (code === 'B2') {
+                totalK++;
+                cellLabel = grp.bus2;
+                const offInfo2 = getBusOffInfoOnDate(grp.id, 'bus2', year, month, d);
+                if (offInfo2.isOff) {
+                  const rng2 = formatBusOffRangeText(offInfo2.startDate, offInfo2.endDate);
+                  badgeClass = 'bg-red-100 text-red-800 border-red-400 line-through hover:bg-red-200';
+                  cellTitle = `Tgl ${d} ${shortPeriod}: Bis ${grp.bus2} TIDAK OPERASI${rng2 ? ' (' + rng2 + ')' : ''} — ${offInfo2.note}`;
+                } else {
+                  badgeClass = 'bg-blue-100 text-blue-900 border-blue-300 hover:bg-blue-200';
+                  cellTitle = `Tgl ${d} ${shortPeriod}: Bis ${grp.bus2} (ON) — Klik untuk ubah`;
+                }
+              } else {
+                totalL++;
+              }
+
+              const isTodayCol = d === activeDay ? 'ring-2 ring-amber-500 bg-amber-50/50' : '';
+
+              dayCellsHtml += `
+                <td class="p-1 text-center border-r border-slate-200 ${isTodayCol}">
+                  <button
+                    onclick="cycleDaySchedule(${drv.id}, ${d})"
+                    title="${cellTitle}"
+                    class="w-full min-w-[46px] h-7 px-1 rounded-md font-extrabold text-[10px] border transition transform active:scale-95 tracking-tight ${badgeClass}"
+                  >
+                    ${cellLabel}
+                  </button>
+                </td>
+              `;
+            }
+
+            const elapsedMs = now - (drv.statusSince || now);
+            const durationStr = formatDuration(elapsedMs);
+            const statusLabel = drv.isOn ? 'Sedang Bekerja:' : 'Sedang Libur:';
+
+            const repairAlerts = [];
+            if (!bus1On) {
+              const r1Date = formatBusOffRangeText(grp.bus1OffStart, grp.bus1OffEnd);
+              repairAlerts.push(`🔧 ${grp.bus1} OFF${r1Date ? ' (' + r1Date + ')' : ''}: ${grp.bus1Note || 'Perbaikan'}`);
+            }
+            if (!bus2On) {
+              const r2Date = formatBusOffRangeText(grp.bus2OffStart, grp.bus2OffEnd);
+              repairAlerts.push(`🔧 ${grp.bus2} OFF${r2Date ? ' (' + r2Date + ')' : ''}: ${grp.bus2Note || 'Perbaikan'}`);
+            }
+
+            const driverNotes = (appState.notes || []).filter((n) => Number(n.driverId) === drv.id);
+            const activeDayNote = driverNotes.find((n) => Number(n.day) === activeDay);
+            const latestNote = activeDayNote || driverNotes[0];
+
+            let noteCellHtml = '';
+            if (repairAlerts.length > 0) {
+              noteCellHtml += `
+                <div onclick="openBusStatusModal(${grp.id}, '${!bus1On ? 'bus1' : 'bus2'}')" class="cursor-pointer mb-1.5 px-2 py-1 rounded-lg bg-red-100/90 border border-red-300 text-red-900 text-[10px] font-bold leading-snug hover:bg-red-200 transition">
+                  ${repairAlerts.join('<br>')}
+                </div>
+              `;
+            }
+
+            if (latestNote) {
+              const catStyle = getCategoryBadgeStyle(latestNote.category);
+              const extraCount = driverNotes.length > 1 ? ` (+${driverNotes.length - 1})` : '';
+              noteCellHtml += `
+                <div class="flex items-start justify-between gap-1.5">
+                  <div onclick="openNoteModalForDriver(${drv.id}, ${latestNote.id})" class="cursor-pointer group flex-1 min-w-0" title="Klik untuk edit catatan: ${latestNote.description}">
+                    <div class="flex items-center gap-1 flex-wrap">
+                      <span class="px-1.5 py-0.2 rounded text-[10px] font-extrabold border ${catStyle}">${latestNote.category}</span>
+                      <span class="text-[10px] font-bold text-slate-500">Tgl ${latestNote.day} ${shortPeriod}${extraCount}</span>
+                    </div>
+                    <p class="text-[11px] text-slate-700 group-hover:text-blue-700 font-medium line-clamp-2 mt-0.5 leading-snug">
+                      ${latestNote.description}
+                    </p>
+                  </div>
+                  <button onclick="openNoteModalForDriver(${drv.id})" title="Tambah catatan baru untuk ${drv.name}" class="shrink-0 p-1 rounded-md bg-slate-100 hover:bg-blue-100 text-slate-600 hover:text-blue-700 text-[11px] font-bold">
+                    +
+                  </button>
+                </div>
+              `;
+            } else {
+              noteCellHtml += `
+                <button onclick="openNoteModalForDriver(${drv.id})" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-dashed border-slate-300 hover:border-blue-500 hover:bg-blue-50 text-slate-500 hover:text-blue-700 text-[11px] font-semibold transition">
+                  <span>+ Catat</span>
+                </button>
+              `;
+            }
+
+            return `
+              <tr class="${rowBg} ${groupBorderTop} transition">
+                <td class="sticky-col-no ${stickyBg} py-2.5 px-2 text-center font-bold text-slate-600 border-r border-slate-200">
+                  ${drv.id}
+                </td>
+
+                <td class="sticky-col-group ${stickyBg} py-2 px-2.5 border-r border-slate-200">
+                  <div class="font-extrabold text-slate-900 text-[11px]">${grp.name}</div>
+                  <div class="flex flex-col gap-1 mt-1">
+                    <button
+                      onclick="openBusStatusModal(${grp.id}, 'bus1')"
+                      title="${bus1On ? 'Bis ' + grp.bus1 + ' ON (Operasi) — Klik untuk ubah ke OFF & atur tanggal tidak operasi' : 'Bis ' + grp.bus1 + ' OFF (' + formatBusOffRangeText(grp.bus1OffStart, grp.bus1OffEnd) + '): ' + (grp.bus1Note || 'Perbaikan') + ' — Klik untuk ubah'}"
+                      class="w-full flex items-center justify-between px-1.5 py-0.5 rounded border text-[10px] font-extrabold transition cursor-pointer ${
+                        bus1On
+                          ? 'bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border-emerald-300'
+                          : 'bg-red-600 hover:bg-red-700 text-white border-red-700'
+                      }"
+                    >
+                      <span>${grp.bus1}</span>
+                      <span class="px-1 rounded text-[9px] ${bus1On ? 'bg-emerald-600 text-white' : 'bg-white text-red-700'}">
+                        ${bus1On ? 'ON' : 'OFF'}
+                      </span>
+                    </button>
+
+                    <button
+                      onclick="openBusStatusModal(${grp.id}, 'bus2')"
+                      title="${bus2On ? 'Bis ' + grp.bus2 + ' ON (Operasi) — Klik untuk ubah ke OFF & atur tanggal tidak operasi' : 'Bis ' + grp.bus2 + ' OFF (' + formatBusOffRangeText(grp.bus2OffStart, grp.bus2OffEnd) + '): ' + (grp.bus2Note || 'Perbaikan') + ' — Klik untuk ubah'}"
+                      class="w-full flex items-center justify-between px-1.5 py-0.5 rounded border text-[10px] font-extrabold transition cursor-pointer ${
+                        bus2On
+                          ? 'bg-blue-50 hover:bg-blue-100 text-blue-900 border-blue-300'
+                          : 'bg-red-600 hover:bg-red-700 text-white border-red-700'
+                      }"
+                    >
+                      <span>${grp.bus2}</span>
+                      <span class="px-1 rounded text-[9px] ${bus2On ? 'bg-blue-600 text-white' : 'bg-white text-red-700'}">
+                        ${bus2On ? 'ON' : 'OFF'}
+                      </span>
+                    </button>
+                  </div>
+                </td>
+
+                <td class="sticky-col-driver ${stickyBg} py-2.5 px-3 border-r border-slate-200">
+                  <button onclick="openEditDriverModal(${drv.id})" class="text-left group w-full">
+                    <div class="font-extrabold text-slate-900 group-hover:text-blue-600 transition truncate max-w-[145px]">
+                      ${drv.name}
+                    </div>
+                    <div class="text-[10px] text-slate-400 group-hover:text-blue-500">${roleLabels[drv.roleIndex] || 'Anggota'} • Klik edit</div>
+                  </button>
+                </td>
+
+                <td class="sticky-col-toggle ${stickyBg} py-2 px-2 text-center border-r border-slate-200">
+                  <button
+                    onclick="toggleDriverOnOff(${drv.id})"
+                    title="Klik untuk mengubah status ON / OFF sopir"
+                    class="relative inline-flex items-center justify-between w-[76px] h-8 rounded-full p-1 transition-colors duration-200 focus:outline-none shadow-inner cursor-pointer ${
+                      drv.isOn ? 'bg-emerald-500' : 'bg-slate-400'
+                    }"
+                  >
+                    <span class="text-[10px] font-extrabold text-white pl-1.5 ${drv.isOn ? 'opacity-100' : 'opacity-40'}">ON</span>
+                    <span class="text-[10px] font-extrabold text-white pr-1 ${!drv.isOn ? 'opacity-100' : 'opacity-40'}">OFF</span>
+                    <span
+                      class="absolute top-1 left-1 bg-white w-6 h-6 rounded-full shadow-md transform transition-transform duration-200 flex items-center justify-center text-[9px] font-black ${
+                        drv.isOn ? 'translate-x-[44px] text-emerald-600' : 'translate-x-0 text-slate-600'
+                      }"
+                    >
+                      ${drv.isOn ? '✓' : '✕'}
+                    </span>
+                  </button>
+                </td>
+
+                <td class="sticky-col-timer ${stickyBg} py-2 px-3 border-r border-slate-200">
+                  <div class="flex flex-col gap-1">
+                    <div class="flex items-center justify-between gap-1">
+                      <span class="text-[10px] font-bold uppercase ${drv.isOn ? 'text-emerald-700' : 'text-slate-600'}">
+                        ${statusLabel}
+                      </span>
+                      <button onclick="openEditDriverModal(${drv.id})" title="Edit waktu mulai ON/OFF secara manual" class="text-[10px] text-blue-600 hover:underline font-semibold">
+                        Edit Jam
+                      </button>
+                    </div>
+                    <div
+                      id="timer-driver-${drv.id}"
+                      data-since="${drv.statusSince}"
+                      class="font-mono text-xs font-extrabold px-2 py-0.5 rounded-md inline-block ${
+                        drv.isOn
+                          ? 'bg-emerald-100/80 text-emerald-900 border border-emerald-200'
+                          : 'bg-slate-200/80 text-slate-800 border border-slate-300'
+                      }"
+                    >
+                      ${durationStr}
+                    </div>
+                    <div>
+                      ${
+                        compliance.isMismatch
+                          ? `<span title="${compliance.detail}" class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-extrabold bg-red-600 text-white shadow-xs">
+                               ${compliance.label}
+                             </span>`
+                          : compliance.isBusOff
+                          ? `<span title="${compliance.detail}" class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-extrabold bg-amber-500 text-slate-950">
+                               ${compliance.label}
+                             </span>`
+                          : `<span title="${compliance.detail}" class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                               ${compliance.label}
+                             </span>`
+                      }
+                    </div>
+                  </div>
+                </td>
+
+                ${dayCellsHtml}
+
+                <td class="py-2 px-2 text-center font-extrabold text-emerald-700 bg-emerald-50/60 border-r border-slate-200">
+                  ${totalK} H
+                </td>
+
+                <td class="py-2 px-2 text-center font-extrabold text-rose-700 bg-rose-50/60 border-r border-slate-200">
+                  ${totalL} H
+                </td>
+
+                <td class="py-2 px-2.5 border-r border-slate-200 align-middle bg-amber-50/20">
+                  ${noteCellHtml}
+                </td>
+
+                <td class="py-2 px-2 text-center">
+                  <button onclick="openEditDriverModal(${drv.id})" title="Edit Pengemudi" class="p-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-600 transition">
+                    ✏️
+                  </button>
+                </td>
+              </tr>
+            `;
+          })
+          .join('');
+      }
+
+      // Render Footer Rekapitulasi Harian
+      let footCells = `
+        <tr>
+          <td colspan="5" class="sticky-col-no bg-slate-200 py-2.5 px-3 text-right font-extrabold text-slate-800 border-r border-slate-300">
+            BIS OPERASI (ON) / SOPIR LIBUR PER HARI:
+          </td>
+      `;
+      for (let d = 1; d <= daysCount; d++) {
+        let countActiveBus = 0;
+        let countOff = 0;
+        appState.drivers.forEach((drv) => {
+          const assign = getAssignmentDisplay(drv, d);
+          if (assign.isWork) {
+            if (assign.busIsOn) countActiveBus++;
+          } else {
+            countOff++;
+          }
+        });
+        const isToday = d === activeDay ? 'bg-amber-100 text-slate-900' : 'bg-slate-100';
+        footCells += `
+          <td class="py-1.5 px-1 text-center border-r border-slate-300 ${isToday}">
+            <div class="text-[10px] font-extrabold text-emerald-700">${countActiveBus} Bis</div>
+            <div class="text-[9px] font-semibold text-rose-600">${countOff} Libur</div>
+          </td>
+        `;
+      }
+      footCells += `<td colspan="4" class="py-2 px-2 text-center text-[10px] text-slate-500 bg-slate-200">${shortPeriod}</td></tr>`;
+      tfoot.innerHTML = footCells;
+    }
+
+    /**
+     * Render Tab 2: Monitoring & Kontrol ON/OFF 16 Armada Bis
+     */
+    function renderFleetMonitoring() {
+      const grid = document.getElementById('fleetMonitoringGrid');
+      const activeDay = Number(appState.activeDay);
+      const shortPeriod = getPeriodShortName();
+      const search = (document.getElementById('busSearchInput')?.value || '').trim().toUpperCase();
+      const filterStatus = document.getElementById('busFilterStatus')?.value || 'ALL';
+
+      let totalBusOn = 0;
+      let totalBusOff = 0;
+      const cards = [];
+
+      appState.groups.forEach((grp) => {
+        const groupDrivers = appState.drivers.filter((d) => d.groupId === grp.id);
+        const bus1Driver = groupDrivers.find((d) => d.schedule[activeDay] === 'B1');
+        const bus2Driver = groupDrivers.find((d) => d.schedule[activeDay] === 'B2');
+        const offDriver = groupDrivers.find((d) => d.schedule[activeDay] === 'L');
+
+        const buildBusCard = (busCode, slotKey, slotLabel, busIsOn, busNote, busOffStart, busOffEnd, assignedDriver) => {
+          if (busIsOn) totalBusOn++;
+          else totalBusOff++;
+
+          if (filterStatus === 'ON' && !busIsOn) return;
+          if (filterStatus === 'OFF' && busIsOn) return;
+          if (search) {
+            const matchText =
+              busCode.toUpperCase().includes(search) ||
+              grp.name.toUpperCase().includes(search) ||
+              (busNote || '').toUpperCase().includes(search) ||
+              formatBusOffRangeText(busOffStart, busOffEnd).toUpperCase().includes(search) ||
+              (assignedDriver && assignedDriver.name.toUpperCase().includes(search));
+            if (!matchText) return;
+          }
+
+          const isDriverOn = assignedDriver && assignedDriver.isOn;
+          const borderColor = !busIsOn
+            ? 'border-red-500 bg-red-50/50'
+            : assignedDriver && isDriverOn
+            ? 'border-emerald-300 bg-white'
+            : 'border-amber-300 bg-amber-50/30';
+
+          cards.push(`
+            <div class="rounded-2xl border-2 ${borderColor} p-4 shadow-xs flex flex-col justify-between space-y-3 transition">
+              <div>
+                <div class="flex items-start justify-between gap-2 pb-3 border-b border-slate-200/80">
+                  <div>
+                    <span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-slate-800 text-white">${grp.name} • ${slotLabel}</span>
+                    <div class="flex items-center gap-2 mt-1.5">
+                      <h3 class="text-xl font-extrabold ${busIsOn ? 'text-blue-700' : 'text-red-700 line-through'}">${busCode}</h3>
+                      <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold ${
+                        busIsOn ? 'bg-emerald-100 text-emerald-800' : 'bg-red-600 text-white'
+                      }">
+                        ${busIsOn ? 'OPERASI' : 'TIDAK OPERASI'}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div class="flex flex-col items-end gap-1">
+                    <span class="text-[9px] font-extrabold uppercase text-slate-400">Status Unit Bis</span>
+                    <button
+                      onclick="openBusStatusModal(${grp.id}, '${slotKey}')"
+                      title="Klik untuk ubah ON/OFF Body Bis ${busCode}, tanggal tidak operasi & keterangan perbaikan"
+                      class="relative inline-flex items-center justify-between w-[78px] h-8 rounded-full p-1 transition-colors duration-200 shadow-inner cursor-pointer ${
+                        busIsOn ? 'bg-emerald-600' : 'bg-red-600'
+                      }"
+                    >
+                      <span class="text-[10px] font-extrabold text-white pl-1.5 ${busIsOn ? 'opacity-100' : 'opacity-40'}">ON</span>
+                      <span class="text-[10px] font-extrabold text-white pr-1 ${!busIsOn ? 'opacity-100' : 'opacity-40'}">OFF</span>
+                      <span
+                        class="absolute top-1 left-1 bg-white w-6 h-6 rounded-full shadow-md transform transition-transform duration-200 flex items-center justify-center text-[10px] font-black ${
+                          busIsOn ? 'translate-x-[46px] text-emerald-700' : 'translate-x-0 text-red-600'
+                        }"
+                      >
+                        ${busIsOn ? '✓' : '🔧'}
+                      </span>
+                    </button>
+                  </div>
+                </div>
+
+                <div class="mt-3">
+                  ${
+                    !busIsOn
+                      ? `<div onclick="openBusStatusModal(${grp.id}, '${slotKey}')" class="cursor-pointer bg-red-100 border border-red-300 rounded-xl p-2.5 text-red-900 hover:bg-red-200/80 transition">
+                           <div class="flex items-center justify-between">
+                             <span class="text-[10px] font-extrabold uppercase text-red-700">🔧 Tidak Operasi (Perbaikan):</span>
+                             <span class="text-[10px] underline font-bold text-red-700">Edit Tgl/Ket.</span>
+                           </div>
+                           ${
+                             busOffStart
+                               ? `<div class="mt-1 inline-block px-2 py-0.5 rounded bg-red-700 text-white text-[10px] font-extrabold">
+                                    📅 ${formatBusOffRangeText(busOffStart, busOffEnd)}
+                                  </div>`
+                               : ''
+                           }
+                           <p class="text-xs font-bold mt-1 leading-snug">${busNote || 'Sedang dalam perbaikan bengkel'}</p>
+                         </div>`
+                      : `<div onclick="openBusStatusModal(${grp.id}, '${slotKey}')" class="cursor-pointer bg-emerald-50/70 border border-emerald-200 rounded-xl p-2.5 text-emerald-900 hover:bg-emerald-100/70 transition">
+                           <div class="flex items-center justify-between">
+                             <span class="text-[10px] font-extrabold uppercase text-emerald-700">✅ Kondisi Armada:</span>
+                             <span class="text-[10px] underline font-semibold text-emerald-700">Set OFF / Tgl Tidak Operasi</span>
+                           </div>
+                           <p class="text-xs font-medium mt-0.5 text-slate-700">${busNote ? busNote : 'Unit siap jalan & beroperasi normal'}</p>
+                         </div>`
+                  }
+                </div>
+
+                <div class="mt-2.5 bg-slate-50 rounded-xl p-2.5 border border-slate-200">
+                  <div class="text-[10px] font-bold text-slate-400 uppercase">Pengemudi Terjadwal (Tgl ${activeDay} ${shortPeriod})</div>
+                  ${
+                    assignedDriver
+                      ? `<div class="flex items-center justify-between mt-1">
+                           <div>
+                             <span class="font-extrabold text-sm text-slate-900">${assignedDriver.name}</span>
+                             ${
+                               !busIsOn && assignedDriver.isOn
+                                 ? `<div class="text-[10px] font-bold text-red-600">⚠️ Unit OFF, harap OFF-kan sopir / alihkan</div>`
+                                 : ''
+                             }
+                           </div>
+                           <button onclick="toggleDriverOnOff(${assignedDriver.id})" class="px-2.5 py-1 rounded-lg text-[11px] font-bold ${
+                             assignedDriver.isOn
+                               ? 'bg-emerald-600 text-white hover:bg-emerald-700'
+                               : 'bg-slate-700 text-white hover:bg-slate-800'
+                           }">
+                             Sopir: ${assignedDriver.isOn ? 'ON' : 'OFF'}
+                           </button>
+                         </div>`
+                      : `<div class="text-xs font-semibold text-amber-700 mt-1">Belum ada sopir terjadwal</div>`
+                  }
+                </div>
+              </div>
+
+              <div class="pt-2 border-t border-slate-200/70 flex items-center justify-between text-[11px] text-slate-500">
+                <span>Cadangan Libur Grup:</span>
+                <span class="font-bold text-slate-700">${offDriver ? offDriver.name : '-'}</span>
+              </div>
+            </div>
+          `);
+        };
+
+        buildBusCard(grp.bus1, 'bus1', 'Bis 1', grp.bus1On !== false, grp.bus1Note || '', grp.bus1OffStart || '', grp.bus1OffEnd || '', bus1Driver);
+        buildBusCard(grp.bus2, 'bus2', 'Bis 2', grp.bus2On !== false, grp.bus2Note || '', grp.bus2OffStart || '', grp.bus2OffEnd || '', bus2Driver);
+      });
+
+      const summaryStrip = document.getElementById('busSummaryStrip');
+      if (summaryStrip) {
+        summaryStrip.innerHTML = `<span class="text-emerald-700">${totalBusOn} Bis ON (Operasi)</span> • <span class="text-red-600">${totalBusOff} Bis OFF (Tidak Operasi)</span>`;
+      }
+
+      if (cards.length === 0) {
+        grid.innerHTML = `
+          <div class="col-span-full bg-white rounded-2xl p-8 text-center text-slate-500 border border-slate-200 font-medium">
+            Tidak ada armada bis yang sesuai dengan filter pencarian.
+          </div>
+        `;
+      } else {
+        grid.innerHTML = cards.join('');
+      }
+    }
+
+    /**
+     * Render Tab 3: Edit Master 8 Grup & Status Body Bis
+     */
+    function renderMasterGroups() {
+      const grid = document.getElementById('masterGroupsGrid');
+      const roleLabels = ['Personil A (Tgl 1-6 B1)', 'Personil B (Tgl 1-6 B2)', 'Personil C (Tgl 1-6 Libur)'];
+
+      grid.innerHTML = appState.groups
+        .map((grp) => {
+          const bus1On = grp.bus1On !== false;
+          const bus2On = grp.bus2On !== false;
+          const members = appState.drivers
+            .filter((d) => d.groupId === grp.id)
+            .sort((a, b) => a.roleIndex - b.roleIndex);
+
+          const memberInputs = members
+            .map(
+              (m) => `
+              <div class="bg-slate-50 p-2.5 rounded-xl border border-slate-200">
+                <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">${roleLabels[m.roleIndex] || 'Personil'}</label>
+                <input
+                  type="text"
+                  value="${m.name}"
+                  onchange="quickRenameDriver(${m.id}, this.value)"
+                  class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-extrabold text-slate-900 uppercase focus:outline-none focus:border-blue-500"
+                />
+              </div>
+            `
+            )
+            .join('');
+
+          return `
+            <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs space-y-3">
+              <div class="flex items-center justify-between border-b border-slate-100 pb-2">
+                <h3 class="font-extrabold text-base text-slate-900">${grp.name}</h3>
+                <span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700">2 Bis • 3 Orang</span>
+              </div>
+
+              <div class="p-2.5 rounded-xl border ${bus1On ? 'border-emerald-200 bg-emerald-50/40' : 'border-red-300 bg-red-50/60'} space-y-2">
+                <div class="flex items-center justify-between gap-2">
+                  <label class="text-[10px] font-extrabold ${bus1On ? 'text-emerald-800' : 'text-red-700'} uppercase">Body Bis 1</label>
+                  <button
+                    onclick="openBusStatusModal(${grp.id}, 'bus1')"
+                    class="px-2 py-0.5 rounded-md text-[10px] font-extrabold cursor-pointer ${
+                      bus1On ? 'bg-emerald-600 text-white' : 'bg-red-600 text-white'
+                    }"
+                  >
+                    ${bus1On ? '🟢 ON (Operasi)' : '🔴 OFF (Tidak Operasi)'}
+                  </button>
+                </div>
+                <input
+                  type="text"
+                  value="${grp.bus1}"
+                  onchange="updateGroupBus(${grp.id}, 'bus1', this.value)"
+                  class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-extrabold text-slate-900 uppercase focus:outline-none focus:border-emerald-600"
+                />
+                ${
+                  !bus1On
+                    ? `<div onclick="openBusStatusModal(${grp.id}, 'bus1')" class="cursor-pointer text-[11px] font-bold text-red-700 bg-white/80 px-2 py-1 rounded border border-red-200 space-y-0.5">
+                         ${grp.bus1OffStart ? `<div class="text-[10px] font-extrabold text-red-900">📅 ${formatBusOffRangeText(grp.bus1OffStart, grp.bus1OffEnd)}</div>` : ''}
+                         <div>🔧 ${grp.bus1Note || 'Perbaikan'}</div>
+                       </div>`
+                    : ''
+                }
+              </div>
+
+              <div class="p-2.5 rounded-xl border ${bus2On ? 'border-blue-200 bg-blue-50/40' : 'border-red-300 bg-red-50/60'} space-y-2">
+                <div class="flex items-center justify-between gap-2">
+                  <label class="text-[10px] font-extrabold ${bus2On ? 'text-blue-800' : 'text-red-700'} uppercase">Body Bis 2</label>
+                  <button
+                    onclick="openBusStatusModal(${grp.id}, 'bus2')"
+                    class="px-2 py-0.5 rounded-md text-[10px] font-extrabold cursor-pointer ${
+                      bus2On ? 'bg-blue-600 text-white' : 'bg-red-600 text-white'
+                    }"
+                  >
+                    ${bus2On ? '🟢 ON (Operasi)' : '🔴 OFF (Tidak Operasi)'}
+                  </button>
+                </div>
+                <input
+                  type="text"
+                  value="${grp.bus2}"
+                  onchange="updateGroupBus(${grp.id}, 'bus2', this.value)"
+                  class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-extrabold text-slate-900 uppercase focus:outline-none focus:border-blue-600"
+                />
+                ${
+                  !bus2On
+                    ? `<div onclick="openBusStatusModal(${grp.id}, 'bus2')" class="cursor-pointer text-[11px] font-bold text-red-700 bg-white/80 px-2 py-1 rounded border border-red-200 space-y-0.5">
+                         ${grp.bus2OffStart ? `<div class="text-[10px] font-extrabold text-red-900">📅 ${formatBusOffRangeText(grp.bus2OffStart, grp.bus2OffEnd)}</div>` : ''}
+                         <div>🔧 ${grp.bus2Note || 'Perbaikan'}</div>
+                       </div>`
+                    : ''
+                }
+              </div>
+
+              <div class="space-y-2 pt-1">
+                ${memberInputs}
+              </div>
+            </div>
+          `;
+        })
+        .join('');
+    }
+
+    /**
+     * Render Tab 4: Riwayat Log Klik ON/OFF
+     */
+    function renderLogs() {
+      const tbody = document.getElementById('logsTableBody');
+      if (!appState.logs || appState.logs.length === 0) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="6" class="py-8 text-center text-slate-500">Belum ada riwayat perubahan tombol ON/OFF.</td>
+          </tr>
+        `;
+        return;
+      }
+
+      tbody.innerHTML = appState.logs
+        .map((log) => {
+          const isWarning = log.complianceNote && log.complianceNote.includes('⚠️');
+          return `
+            <tr class="${isWarning ? 'bg-red-50/70' : 'hover:bg-slate-50'}">
+              <td class="py-3 px-4 font-mono text-xs text-slate-600 whitespace-nowrap">${formatTimestampWIB(log.timestamp)}</td>
+              <td class="py-3 px-4 font-bold text-slate-900">${log.driverName}</td>
+              <td class="py-3 px-4 font-semibold text-blue-700">${log.body || '-'}</td>
+              <td class="py-3 px-4">
+                <span class="px-2.5 py-0.5 rounded-full text-xs font-extrabold ${
+                  log.newStatus === 'ON' ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'
+                }">
+                  Diubah ke ${log.newStatus}
+                </span>
+              </td>
+              <td class="py-3 px-4 font-mono text-xs text-slate-700">${log.prevDurationText}</td>
+              <td class="py-3 px-4 text-xs font-bold ${isWarning ? 'text-red-700' : 'text-emerald-700'}">
+                ${log.complianceNote}
+              </td>
+            </tr>
+          `;
+        })
+        .join('');
+    }
+
+    function renderAll() {
+      updateKPIs();
+      renderMatrix();
+      renderFleetMonitoring();
+      renderBusArchive();
+      renderMasterGroups();
+      renderNotesTable();
+      renderLogs();
+    }
+
+    /**
+     * ============================================================================
+     * FITUR ARSIP DATA BIS TIDAK OPERASI (SEMUA TANGGAL, SEMUA BULAN, SEMUA TAHUN)
+     * ============================================================================
+     */
+    function populateArchiveFilterDropdowns() {
+      const archive = Array.isArray(appState.busArchive) ? appState.busArchive : [];
+
+      // 1. Dropdown Tahun (kumpulkan semua tahun dari arsip + tahun jadwal aktif + 2025..2027)
+      const yearSel = document.getElementById('archYearFilter');
+      if (yearSel) {
+        const prevYear = yearSel.value || 'ALL';
+        const yearSet = new Set([2025, 2026, 2027, Number(appState.scheduleYear) || 2026]);
+        archive.forEach((ev) => {
+          if (ev.startDate) yearSet.add(Number(ev.startDate.split('-')[0]));
+          if (ev.endDate) yearSet.add(Number(ev.endDate.split('-')[0]));
+        });
+        const sortedYears = Array.from(yearSet).filter(Boolean).sort((a, b) => b - a);
+        yearSel.innerHTML = '<option value="ALL">Semua Tahun</option>';
+        sortedYears.forEach((y) => {
+          const opt = document.createElement('option');
+          opt.value = String(y);
+          opt.textContent = `Tahun ${y}`;
+          yearSel.appendChild(opt);
+        });
+        if (Array.from(yearSel.options).some((o) => o.value === prevYear)) {
+          yearSel.value = prevYear;
+        }
+      }
+
+      // 2. Dropdown Tanggal 1 - 31
+      const daySel = document.getElementById('archDayFilter');
+      if (daySel && daySel.options.length <= 1) {
+        for (let d = 1; d <= 31; d++) {
+          const opt = document.createElement('option');
+          opt.value = String(d);
+          opt.textContent = `Tanggal ${d}`;
+          daySel.appendChild(opt);
+        }
+      }
+
+      // 3. Dropdown Body Bis (16 Unit)
+      const busSel = document.getElementById('archBusFilter');
+      if (busSel) {
+        const prevBus = busSel.value || 'ALL';
+        busSel.innerHTML = '<option value="ALL">Semua Body Bis (16 Unit)</option>';
+        appState.groups.forEach((g) => {
+          [g.bus1, g.bus2].forEach((bCode) => {
+            const opt = document.createElement('option');
+            opt.value = bCode;
+            opt.textContent = `${bCode} (${g.name})`;
+            busSel.appendChild(opt);
+          });
+        });
+        if (Array.from(busSel.options).some((o) => o.value === prevBus)) {
+          busSel.value = prevBus;
+        }
+      }
+    }
+
+    function setArchiveFilterToCurrentPeriod() {
+      populateArchiveFilterDropdowns();
+      const ySel = document.getElementById('archYearFilter');
+      const mSel = document.getElementById('archMonthFilter');
+      const dSel = document.getElementById('archDayFilter');
+      if (ySel) ySel.value = String(appState.scheduleYear);
+      if (mSel) mSel.value = String(appState.scheduleMonth);
+      if (dSel) dSel.value = 'ALL';
+      renderBusArchive();
+    }
+
+    function resetArchiveFilters() {
+      const ySel = document.getElementById('archYearFilter');
+      const mSel = document.getElementById('archMonthFilter');
+      const dSel = document.getElementById('archDayFilter');
+      const bSel = document.getElementById('archBusFilter');
+      const sSel = document.getElementById('archStatusFilter');
+      const qInp = document.getElementById('archSearchInput');
+      if (ySel) ySel.value = 'ALL';
+      if (mSel) mSel.value = 'ALL';
+      if (dSel) dSel.value = 'ALL';
+      if (bSel) bSel.value = 'ALL';
+      if (sSel) sSel.value = 'ALL';
+      if (qInp) qInp.value = '';
+      renderBusArchive();
+    }
+
+    function calculateArchiveDurationDays(entry) {
+      const activeIso = toIsoDate(
+        Number(appState.scheduleYear) || 2026,
+        Number(appState.scheduleMonth) || 12,
+        Number(appState.activeDay) || 1
+      );
+      const startIso = entry.startDate || activeIso;
+      const endIso = entry.endDate || (activeIso >= startIso ? activeIso : startIso);
+
+      const startMs = new Date(`${startIso}T00:00:00`).getTime();
+      const endMs = new Date(`${endIso}T00:00:00`).getTime();
+      if (isNaN(startMs) || isNaN(endMs)) return 1;
+      const diffDays = Math.round((endMs - startMs) / 86400000) + 1;
+      return Math.max(1, diffDays);
+    }
+
+    function getFilteredArchiveEntries() {
+      const archive = Array.isArray(appState.busArchive) ? appState.busArchive : [];
+      const yearFilter = document.getElementById('archYearFilter')?.value || 'ALL';
+      const monthFilter = document.getElementById('archMonthFilter')?.value || 'ALL';
+      const dayFilter = document.getElementById('archDayFilter')?.value || 'ALL';
+      const busFilter = document.getElementById('archBusFilter')?.value || 'ALL';
+      const statusFilter = document.getElementById('archStatusFilter')?.value || 'ALL';
+      const search = (document.getElementById('archSearchInput')?.value || '').trim().toUpperCase();
+
+      return archive
+        .filter((ev) => {
+          const isOpen = !ev.endDate;
+          if (statusFilter === 'OPEN' && !isOpen) return false;
+          if (statusFilter === 'CLOSED' && isOpen) return false;
+          if (busFilter !== 'ALL' && ev.busCode !== busFilter) return false;
+
+          const startParts = (ev.startDate || '').split('-');
+          const sYear = Number(startParts[0]) || Number(ev.startYear);
+          const sMonth = Number(startParts[1]) || Number(ev.startMonth);
+          const sDay = Number(startParts[2]) || Number(ev.startDay);
+
+          if (yearFilter !== 'ALL') {
+            const targetY = Number(yearFilter);
+            const eYear = ev.endDate ? Number(ev.endDate.split('-')[0]) : sYear;
+            if (targetY < sYear || targetY > eYear) return false;
+          }
+
+          if (monthFilter !== 'ALL') {
+            const targetM = Number(monthFilter);
+            const eMonth = ev.endDate ? Number(ev.endDate.split('-')[1]) : sMonth;
+            const eYear = ev.endDate ? Number(ev.endDate.split('-')[0]) : sYear;
+            if (sYear === eYear) {
+              if (targetM < sMonth || targetM > eMonth) return false;
+            } else {
+              if (sMonth !== targetM && eMonth !== targetM) return false;
+            }
+          }
+
+          if (dayFilter !== 'ALL') {
+            const targetD = Number(dayFilter);
+            const eDay = ev.endDate ? Number(ev.endDate.split('-')[2]) : sDay;
+            const eMonth = ev.endDate ? Number(ev.endDate.split('-')[1]) : sMonth;
+            const eYear = ev.endDate ? Number(ev.endDate.split('-')[0]) : sYear;
+            if (sYear === eYear && sMonth === eMonth) {
+              if (targetD < sDay || targetD > eDay) return false;
+            } else {
+              if (sDay !== targetD && eDay !== targetD) return false;
+            }
+          }
+
+          if (search) {
+            const match =
+              (ev.busCode || '').toUpperCase().includes(search) ||
+              (ev.groupName || '').toUpperCase().includes(search) ||
+              (ev.note || '').toUpperCase().includes(search) ||
+              formatIsoDateID(ev.startDate).toUpperCase().includes(search);
+            if (!match) return false;
+          }
+
+          return true;
+        })
+        .sort((a, b) => (b.startDate || '').localeCompare(a.startDate || ''));
+    }
+
+    function getArchiveFilterScopeDescription() {
+      const yVal = document.getElementById('archYearFilter')?.value || 'ALL';
+      const mVal = document.getElementById('archMonthFilter')?.value || 'ALL';
+      const dVal = document.getElementById('archDayFilter')?.value || 'ALL';
+      const bVal = document.getElementById('archBusFilter')?.value || 'ALL';
+
+      const parts = [];
+      parts.push(dVal === 'ALL' ? 'Semua Tanggal' : `Tanggal ${dVal}`);
+      parts.push(mVal === 'ALL' ? 'Semua Bulan' : `Bulan ${MONTH_NAMES_ID[Number(mVal)]}`);
+      parts.push(yVal === 'ALL' ? 'Semua Tahun' : `Tahun ${yVal}`);
+      if (bVal !== 'ALL') parts.push(`Unit ${bVal}`);
+      return parts.join(', ');
+    }
+
+    function renderBusArchive() {
+      populateArchiveFilterDropdowns();
+      const allArchive = Array.isArray(appState.busArchive) ? appState.busArchive : [];
+      const filteredEvents = getFilteredArchiveEntries();
+      const scopeDesc = getArchiveFilterScopeDescription();
+
+      const badgeEl = document.getElementById('tabArchiveBadge');
+      if (badgeEl) badgeEl.textContent = allArchive.length;
+
+      const subEl = document.getElementById('archSummarySubtitle');
+      if (subEl) subEl.textContent = scopeDesc;
+
+      const scopeEl = document.getElementById('archStatScopeLabel');
+      if (scopeEl) scopeEl.textContent = `Filter: ${scopeDesc}`;
+
+      const visEl = document.getElementById('archVisibleEventsCount');
+      const totAllEl = document.getElementById('archTotalAllEventsCount');
+      if (visEl) visEl.textContent = filteredEvents.length;
+      if (totAllEl) totAllEl.textContent = allArchive.length;
+
+      const uniqueBusSet = new Set(filteredEvents.map((a) => a.busCode));
+      const activeOffCount = filteredEvents.filter((a) => !a.endDate).length;
+      const totalDaysOff = filteredEvents.reduce((sum, a) => sum + calculateArchiveDurationDays(a), 0);
+
+      const uEl = document.getElementById('archStatUniqueBuses');
+      const aEl = document.getElementById('archStatActiveOff');
+      const eEl = document.getElementById('archStatTotalEvents');
+      const dEl = document.getElementById('archStatTotalDays');
+      if (uEl) uEl.textContent = `${uniqueBusSet.size} Unit`;
+      if (aEl) aEl.textContent = `${activeOffCount} Unit`;
+      if (eEl) eEl.textContent = `${filteredEvents.length} Kejadian`;
+      if (dEl) dEl.textContent = `${totalDaysOff} Hari`;
+
+      // 1. Render Ringkasan Per Body Bis (16 Armada) sesuai filter
+      const summaryTbody = document.getElementById('archiveSummaryBody');
+      const onlyOff = document.getElementById('archOnlyOffFilter')?.checked || false;
+
+      if (summaryTbody) {
+        const allBuses = [];
+        appState.groups.forEach((g) => {
+          allBuses.push({ groupId: g.id, groupName: g.name, slot: 'bus1', busCode: g.bus1, isOn: g.bus1On !== false });
+          allBuses.push({ groupId: g.id, groupName: g.name, slot: 'bus2', busCode: g.bus2, isOn: g.bus2On !== false });
+        });
+
+        const rowsHtml = [];
+        let rowNum = 0;
+        allBuses.forEach((b) => {
+          const busEvents = filteredEvents.filter((a) => a.busCode === b.busCode || (a.groupId === b.groupId && a.slot === b.slot));
+          if (onlyOff && busEvents.length === 0 && b.isOn) return;
+          rowNum++;
+
+          const freq = busEvents.length;
+          const daysSum = busEvents.reduce((acc, ev) => acc + calculateArchiveDurationDays(ev), 0);
+          const reasonsHtml = busEvents.length > 0
+            ? busEvents
+                .map((ev) => {
+                  const startStr = formatIsoDateID(ev.startDate);
+                  const endText = ev.endDate ? formatIsoDateID(ev.endDate) : 'Sekarang (Masih OFF)';
+                  return `<div class="text-xs leading-snug"><span class="font-bold text-slate-800">${startStr} – ${endText}:</span> <span class="text-red-700 font-semibold">${ev.note}</span></div>`;
+                })
+                .join('<div class="my-1 border-t border-slate-100"></div>')
+            : `<span class="text-xs text-slate-400 italic">Tidak ada catatan tidak operasi pada cakupan filter ini</span>`;
+
+          rowsHtml.push(`
+            <tr class="${!b.isOn ? 'bg-red-50/60' : freq > 0 ? 'bg-amber-50/30' : 'hover:bg-slate-50'}">
+              <td class="py-2.5 px-3 text-center font-bold text-slate-600">${rowNum}</td>
+              <td class="py-2.5 px-4 font-extrabold text-blue-700">${b.busCode}</td>
+              <td class="py-2.5 px-4 font-semibold text-slate-700">${b.groupName}</td>
+              <td class="py-2.5 px-4">
+                <span class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold ${
+                  b.isOn ? 'bg-emerald-100 text-emerald-800' : 'bg-red-600 text-white'
+                }">
+                  ${b.isOn ? '🟢 ON (Operasi)' : '🔴 OFF (Tidak Operasi)'}
+                </span>
+              </td>
+              <td class="py-2.5 px-4 text-center font-extrabold ${freq > 0 ? 'text-amber-700' : 'text-slate-400'}">${freq}x</td>
+              <td class="py-2.5 px-4 text-center font-extrabold ${daysSum > 0 ? 'text-red-700' : 'text-slate-400'}">${daysSum} Hari</td>
+              <td class="py-2.5 px-4">${reasonsHtml}</td>
+            </tr>
+          `);
+        });
+
+        summaryTbody.innerHTML = rowsHtml.length > 0
+          ? rowsHtml.join('')
+          : `<tr><td colspan="7" class="py-8 text-center text-slate-500">Belum ada armada bis yang tercatat tidak operasi pada cakupan filter ini.</td></tr>`;
+      }
+
+      // 2. Render Detail Arsip Kronologis (Semua Tanggal, Bulan & Tahun)
+      const historyTbody = document.getElementById('archiveHistoryBody');
+      if (!historyTbody) return;
+
+      if (filteredEvents.length === 0) {
+        historyTbody.innerHTML = `
+          <tr>
+            <td colspan="9" class="py-8 text-center text-slate-500 font-medium">
+              Belum ada arsip kejadian bis tidak operasi pada cakupan filter <strong>${scopeDesc}</strong>. Klik <strong>"+ Tambah Arsip (Lintas Tgl/Bln/Thn)"</strong> atau ubah status Body Bis menjadi <strong>OFF</strong>.
+            </td>
+          </tr>
+        `;
+        return;
+      }
+
+      historyTbody.innerHTML = filteredEvents
+        .map((ev, idx) => {
+          const isOpen = !ev.endDate;
+          const durDays = calculateArchiveDurationDays(ev);
+          const parts = (ev.startDate || '').split('-');
+          const periodBadge = parts.length === 3
+            ? `${MONTH_SHORT_ID[Number(parts[1])] || parts[1]} ${parts[0]}`
+            : '-';
+
+          return `
+            <tr class="${isOpen ? 'bg-red-50/70' : 'hover:bg-slate-50'}">
+              <td class="py-2.5 px-3 text-center font-bold text-slate-600">${idx + 1}</td>
+              <td class="py-2.5 px-4 font-extrabold text-blue-700 whitespace-nowrap">${ev.busCode}</td>
+              <td class="py-2.5 px-4 font-semibold text-slate-700 whitespace-nowrap">${ev.groupName}</td>
+              <td class="py-2.5 px-4 whitespace-nowrap">
+                <span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 border border-slate-300 text-[11px] font-extrabold">${periodBadge}</span>
+              </td>
+              <td class="py-2.5 px-4 font-bold text-slate-800 whitespace-nowrap">${formatIsoDateID(ev.startDate)}</td>
+              <td class="py-2.5 px-4 whitespace-nowrap">
+                ${
+                  isOpen
+                    ? `<span class="px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-red-600 text-white">Masih OFF</span>`
+                    : `<span class="font-bold text-emerald-700">${formatIsoDateID(ev.endDate)}</span>`
+                }
+              </td>
+              <td class="py-2.5 px-4 text-center font-extrabold text-slate-900 whitespace-nowrap">${durDays} Hari</td>
+              <td class="py-2.5 px-4 font-medium text-slate-800">${ev.note}</td>
+              <td class="py-2.5 px-4 text-center whitespace-nowrap">
+                <div class="inline-flex items-center gap-1.5">
+                  <button onclick="openManualArchiveModal(${ev.id})" class="px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-bold transition">Edit</button>
+                  <button onclick="deleteArchiveEntry(${ev.id})" class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold transition">Hapus</button>
+                </div>
+              </td>
+            </tr>
+          `;
+        })
+        .join('');
+    }
+
+    function openManualArchiveModal(archiveId = null) {
+      const busSel = document.getElementById('archFormBusKey');
+      const startInput = document.getElementById('archFormStartDate');
+      const endInput = document.getElementById('archFormEndDate');
+
+      busSel.innerHTML = '';
+      appState.groups.forEach((g) => {
+        const opt1 = document.createElement('option');
+        opt1.value = `${g.id}|bus1`;
+        opt1.textContent = `${g.bus1} (${g.name} - Bis 1)`;
+        busSel.appendChild(opt1);
+
+        const opt2 = document.createElement('option');
+        opt2.value = `${g.id}|bus2`;
+        opt2.textContent = `${g.bus2} (${g.name} - Bis 2)`;
+        busSel.appendChild(opt2);
+      });
+
+      const defaultIso = toIsoDate(
+        Number(appState.scheduleYear) || 2026,
+        Number(appState.scheduleMonth) || 12,
+        Number(appState.activeDay) || 1
+      );
+
+      if (archiveId) {
+        const item = (appState.busArchive || []).find((a) => a.id === archiveId);
+        if (!item) return;
+        document.getElementById('manualArchiveModalTitle').textContent = 'Edit Arsip Bis Tidak Operasi';
+        document.getElementById('editArchiveId').value = item.id;
+        busSel.value = `${item.groupId}|${item.slot}`;
+        startInput.value = item.startDate || defaultIso;
+        endInput.value = item.endDate || '';
+        document.getElementById('archFormNote').value = item.note;
+      } else {
+        document.getElementById('manualArchiveModalTitle').textContent = 'Tambah Arsip Bis Tidak Operasi (Lintas Tgl/Bln/Thn)';
+        document.getElementById('editArchiveId').value = '';
+        startInput.value = defaultIso;
+        endInput.value = '';
+        document.getElementById('archFormNote').value = '';
+      }
+
+      const modal = document.getElementById('manualArchiveModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeManualArchiveModal() {
+      const modal = document.getElementById('manualArchiveModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function saveManualArchiveForm(e) {
+      e.preventDefault();
+      const editId = document.getElementById('editArchiveId').value;
+      const [groupIdStr, slot] = document.getElementById('archFormBusKey').value.split('|');
+      const groupId = Number(groupIdStr);
+      const startDate = document.getElementById('archFormStartDate').value;
+      const endDateRaw = document.getElementById('archFormEndDate').value;
+      const endDate = endDateRaw ? (endDateRaw >= startDate ? endDateRaw : startDate) : null;
+      const note = document.getElementById('archFormNote').value.trim();
+
+      if (!startDate || !note) return;
+
+      const startParts = startDate.split('-');
+      const startYear = Number(startParts[0]);
+      const startMonth = Number(startParts[1]);
+      const startDay = Number(startParts[2]);
+
+      const grp = getGroupById(groupId);
+      const busCode = slot === 'bus1' ? grp.bus1 : grp.bus2;
+      if (!Array.isArray(appState.busArchive)) appState.busArchive = [];
+
+      if (editId) {
+        const target = appState.busArchive.find((a) => String(a.id) === String(editId));
+        if (target) {
+          target.groupId = groupId;
+          target.groupName = grp.name;
+          target.slot = slot;
+          target.busCode = busCode;
+          target.startDate = startDate;
+          target.endDate = endDate;
+          target.startYear = startYear;
+          target.startMonth = startMonth;
+          target.startDay = startDay;
+          target.note = note;
+        }
+        showToast(`Arsip bis ${busCode} (${formatIsoDateID(startDate)}) berhasil diperbarui.`, 'success');
+      } else {
+        appState.busArchive.unshift({
+          id: Date.now() + Math.floor(Math.random() * 1000),
+          groupId,
+          groupName: grp.name,
+          slot,
+          busCode,
+          startDate,
+          endDate,
+          startYear,
+          startMonth,
+          startDay,
+          note,
+          createdAt: Date.now()
+        });
+        showToast(`Arsip bis ${busCode} (${formatIsoDateID(startDate)}) berhasil disimpan ke database arsip.`, 'success');
+      }
+
+      saveState();
+      closeManualArchiveModal();
+      renderAll();
+    }
+
+    function deleteArchiveEntry(archiveId) {
+      openConfirmModal(
+        'Hapus Data Arsip Bis',
+        'Apakah Anda yakin ingin menghapus catatan arsip bis tidak operasi ini?',
+        () => {
+          appState.busArchive = (appState.busArchive || []).filter((a) => a.id !== archiveId);
+          saveState();
+          renderAll();
+          showToast('Data arsip bis tidak operasi telah dihapus.', 'info');
+        }
+      );
+    }
+
+    function exportBusArchiveToCSV() {
+      const filteredEvents = getFilteredArchiveEntries();
+      const scopeDesc = getArchiveFilterScopeDescription();
+      const rows = [];
+
+      rows.push(`=== ARSIP DATA BIS TIDAK OPERASI (${scopeDesc.toUpperCase()}) ===`);
+      rows.push('');
+      rows.push('=== 1. REKAPITULASI PER BODY BIS ===');
+      rows.push(['NO', 'NO BODY BIS', 'GRUP ARMADA', 'STATUS SAAT INI', 'FREKUENSI OFF', 'TOTAL HARI TIDAK OPERASI'].join(','));
+
+      let idxSummary = 0;
+      appState.groups.forEach((g) => {
+        [
+          { slot: 'bus1', code: g.bus1, isOn: g.bus1On !== false },
+          { slot: 'bus2', code: g.bus2, isOn: g.bus2On !== false }
+        ].forEach((b) => {
+          idxSummary++;
+          const evs = filteredEvents.filter((a) => a.busCode === b.code || (a.groupId === g.id && a.slot === b.slot));
+          const daysSum = evs.reduce((sum, e) => sum + calculateArchiveDurationDays(e), 0);
+          rows.push([
+            idxSummary,
+            `"${b.code}"`,
+            `"${g.name}"`,
+            b.isOn ? '"ON (OPERASI)"' : '"OFF (TIDAK OPERASI)"',
+            evs.length,
+            daysSum
+          ].join(','));
+        });
+      });
+
+      rows.push('');
+      rows.push('=== 2. DETAIL KRONOLOGIS ARSIP BIS TIDAK OPERASI (TANGGAL, BULAN, TAHUN) ===');
+      rows.push(['NO', 'NO BODY', 'GRUP', 'TAHUN', 'BULAN', 'TGL MULAI OFF', 'TGL SELESAI (ON)', 'LAMA (HARI)', 'KETERANGAN PERBAIKAN'].join(','));
+
+      filteredEvents.forEach((ev, i) => {
+        const parts = (ev.startDate || '').split('-');
+        const yStr = parts[0] || '-';
+        const mStr = parts[1] ? MONTH_NAMES_ID[Number(parts[1])] : '-';
+        const endStr = ev.endDate ? formatIsoDateID(ev.endDate) : 'Masih OFF';
+        const cleanNote = (ev.note || '').replace(/"/g, '""');
+        rows.push([
+          i + 1,
+          `"${ev.busCode}"`,
+          `"${ev.groupName}"`,
+          `"${yStr}"`,
+          `"${mStr}"`,
+          `"${formatIsoDateID(ev.startDate)}"`,
+          `"${endStr}"`,
+          calculateArchiveDurationDays(ev),
+          `"${cleanNote}"`
+        ].join(','));
+      });
+
+      const csvContent = '\uFEFF' + rows.join('\n');
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `Arsip_Bis_Tidak_Operasi_CBU_SemuaPeriode.csv`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+      showToast('File CSV Arsip Bis Tidak Operasi berhasil diunduh!', 'success');
+    }
+
+    /**
+     * ============================================================================
+     * FITUR CATATAN PERSONIL BERMASALAH (IZIN, SAKIT, LAINNYA)
+     * ============================================================================
+     */
+    function getCategoryBadgeStyle(category) {
+      if (category === 'IZIN') return 'bg-amber-100 text-amber-900 border-amber-300';
+      if (category === 'SAKIT') return 'bg-rose-100 text-rose-900 border-rose-300';
+      return 'bg-purple-100 text-purple-900 border-purple-300';
+    }
+
+    function populateNoteFiltersAndDropdowns() {
+      const dayNames = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
+      const year = Number(appState.scheduleYear) || 2026;
+      const month = Number(appState.scheduleMonth) || 12;
+      const daysCount = getDaysInMonth(year, month);
+      const shortPeriod = getPeriodShortName();
+      const fullPeriod = getPeriodDisplayName();
+
+      const lbl = document.getElementById('noteFormDayLabel');
+      if (lbl) lbl.textContent = `Tanggal (${fullPeriod})`;
+
+      const filterDaySel = document.getElementById('noteFilterDay');
+      if (filterDaySel) {
+        const prevVal = filterDaySel.value;
+        filterDaySel.innerHTML = `<option value="ALL">Semua Tanggal (1–${daysCount} ${shortPeriod})</option>`;
+        for (let d = 1; d <= daysCount; d++) {
+          const dt = new Date(year, month - 1, d);
+          const opt = document.createElement('option');
+          opt.value = d;
+          opt.textContent = `${d} ${shortPeriod} (${dayNames[dt.getDay()]})`;
+          filterDaySel.appendChild(opt);
+        }
+        if (prevVal && Array.from(filterDaySel.options).some((o) => o.value === prevVal)) {
+          filterDaySel.value = prevVal;
+        }
+      }
+
+      const modalDaySel = document.getElementById('noteFormDay');
+      if (modalDaySel) {
+        modalDaySel.innerHTML = '';
+        for (let d = 1; d <= daysCount; d++) {
+          const dt = new Date(year, month - 1, d);
+          const opt = document.createElement('option');
+          opt.value = d;
+          opt.textContent = `${d} ${fullPeriod} (${dayNames[dt.getDay()]})`;
+          modalDaySel.appendChild(opt);
+        }
+      }
+
+      const modalDriverSel = document.getElementById('noteFormDriverId');
+      if (modalDriverSel) {
+        modalDriverSel.innerHTML = '';
+        const sorted = [...appState.drivers].sort((a, b) => a.id - b.id);
+        sorted.forEach((drv) => {
+          const grp = getGroupById(drv.groupId);
+          const opt = document.createElement('option');
+          opt.value = drv.id;
+          opt.textContent = `${drv.id}. ${drv.name} (${grp.name}: ${grp.bus1}/${grp.bus2})`;
+          modalDriverSel.appendChild(opt);
+        });
+      }
+    }
+
+    function autoFillNoteBody() {
+      const driverId = Number(document.getElementById('noteFormDriverId').value);
+      const day = Number(document.getElementById('noteFormDay').value);
+      const drv = appState.drivers.find((d) => d.id === driverId);
+      const bodyInput = document.getElementById('noteFormBody');
+      if (!drv || !bodyInput) return;
+
+      const grp = getGroupById(drv.groupId);
+      const assign = getAssignmentDisplay(drv, day);
+      bodyInput.value = assign.isWork ? assign.label : `${grp.bus1} / ${grp.bus2} (Libur)`;
+    }
+
+    function openNoteModal(noteId = null) {
+      populateNoteFiltersAndDropdowns();
+      const modal = document.getElementById('noteModal');
+      const titleEl = document.getElementById('noteModalTitle');
+      const idInput = document.getElementById('editNoteId');
+      const daySel = document.getElementById('noteFormDay');
+      const catSel = document.getElementById('noteFormCategory');
+      const drvSel = document.getElementById('noteFormDriverId');
+      const bodyInput = document.getElementById('noteFormBody');
+      const descInput = document.getElementById('noteFormDescription');
+
+      if (noteId) {
+        const existing = (appState.notes || []).find((n) => n.id === noteId);
+        if (!existing) return;
+        titleEl.textContent = 'Edit Catatan Personil Bermasalah';
+        idInput.value = existing.id;
+        daySel.value = existing.day;
+        catSel.value = existing.category;
+        drvSel.value = existing.driverId;
+        bodyInput.value = existing.body;
+        descInput.value = existing.description;
+      } else {
+        titleEl.textContent = 'Tambah Catatan Personil Bermasalah';
+        idInput.value = '';
+        daySel.value = appState.activeDay;
+        catSel.value = 'IZIN';
+        drvSel.value = appState.drivers[0]?.id || 1;
+        descInput.value = '';
+        autoFillNoteBody();
+      }
+
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function openNoteModalForDriver(driverId, noteId = null) {
+      openNoteModal(noteId);
+      if (!noteId) {
+        document.getElementById('noteFormDriverId').value = driverId;
+        document.getElementById('noteFormDay').value = appState.activeDay;
+        autoFillNoteBody();
+      }
+    }
+
+    function closeNoteModal() {
+      const modal = document.getElementById('noteModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function saveNoteForm(e) {
+      e.preventDefault();
+      const editId = document.getElementById('editNoteId').value;
+      const day = Number(document.getElementById('noteFormDay').value);
+      const category = document.getElementById('noteFormCategory').value;
+      const driverId = Number(document.getElementById('noteFormDriverId').value);
+      const body = document.getElementById('noteFormBody').value.trim().toUpperCase();
+      const description = document.getElementById('noteFormDescription').value.trim();
+
+      const drv = appState.drivers.find((d) => d.id === driverId);
+      if (!drv || !description) return;
+
+      if (!Array.isArray(appState.notes)) appState.notes = [];
+
+      if (editId) {
+        const target = appState.notes.find((n) => String(n.id) === String(editId));
+        if (target) {
+          target.day = day;
+          target.month = appState.scheduleMonth;
+          target.year = appState.scheduleYear;
+          target.category = category;
+          target.driverId = drv.id;
+          target.driverName = drv.name;
+          target.body = body;
+          target.description = description;
+          showToast(`Catatan ${drv.name} (${category}) berhasil diperbarui.`, 'success');
+        }
+      } else {
+        appState.notes.unshift({
+          id: Date.now() + Math.floor(Math.random() * 1000),
+          day,
+          month: appState.scheduleMonth,
+          year: appState.scheduleYear,
+          driverId: drv.id,
+          driverName: drv.name,
+          body,
+          category,
+          description
+        });
+        showToast(`Catatan ${category} untuk ${drv.name} (Tgl ${day} ${getPeriodShortName()}) tersimpan.`, 'success');
+      }
+
+      saveState();
+      closeNoteModal();
+      renderAll();
+    }
+
+    function deleteNote(noteId) {
+      openConfirmModal(
+        'Hapus Catatan Bermasalah',
+        'Apakah Anda yakin ingin menghapus catatan keterangan personil ini?',
+        () => {
+          appState.notes = (appState.notes || []).filter((n) => n.id !== noteId);
+          saveState();
+          renderAll();
+          showToast('Catatan personil bermasalah telah dihapus.', 'info');
+        }
+      );
+    }
+
+    function renderNotesTable() {
+      const notes = appState.notes || [];
+      const fullPeriod = getPeriodDisplayName();
+      const badgeEl = document.getElementById('tabNotesBadge');
+      if (badgeEl) badgeEl.textContent = notes.length;
+
+      const totalEl = document.getElementById('noteStatTotal');
+      const izinEl = document.getElementById('noteStatIzin');
+      const sakitEl = document.getElementById('noteStatSakit');
+      const lainnyaEl = document.getElementById('noteStatLainnya');
+      if (totalEl) totalEl.textContent = notes.length;
+      if (izinEl) izinEl.textContent = notes.filter((n) => n.category === 'IZIN').length;
+      if (sakitEl) sakitEl.textContent = notes.filter((n) => n.category === 'SAKIT').length;
+      if (lainnyaEl) lainnyaEl.textContent = notes.filter((n) => n.category === 'LAINNYA').length;
+
+      const tbody = document.getElementById('notesTableBody');
+      if (!tbody) return;
+
+      const search = (document.getElementById('noteSearchInput')?.value || '').trim().toUpperCase();
+      const filterCat = document.getElementById('noteFilterCategory')?.value || 'ALL';
+      const filterDay = document.getElementById('noteFilterDay')?.value || 'ALL';
+
+      const filtered = notes
+        .filter((n) => {
+          const matchCat = filterCat === 'ALL' || n.category === filterCat;
+          const matchDay = filterDay === 'ALL' || String(n.day) === String(filterDay);
+          const matchSearch =
+            !search ||
+            n.driverName.toUpperCase().includes(search) ||
+            n.body.toUpperCase().includes(search) ||
+            n.description.toUpperCase().includes(search);
+          return matchCat && matchDay && matchSearch;
+        })
+        .sort((a, b) => a.day - b.day);
+
+      const visCountEl = document.getElementById('noteVisibleCount');
+      if (visCountEl) visCountEl.textContent = filtered.length;
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="7" class="py-10 text-center text-slate-500 font-medium">
+              Belum ada data catatan personil bermasalah yang sesuai filter. Klik <strong>"+ Tambah Catatan Bermasalah"</strong> untuk menambahkan.
+            </td>
+          </tr>
+        `;
+        return;
+      }
+
+      tbody.innerHTML = filtered
+        .map((n, index) => {
+          const badgeStyle = getCategoryBadgeStyle(n.category);
+          return `
+            <tr class="hover:bg-slate-50 transition">
+              <td class="py-3 px-3 text-center font-bold text-slate-600">${index + 1}</td>
+              <td class="py-3 px-4 font-bold text-slate-800 whitespace-nowrap">${n.day} ${fullPeriod}</td>
+              <td class="py-3 px-4 font-extrabold text-blue-700 whitespace-nowrap">${n.body}</td>
+              <td class="py-3 px-4 font-extrabold text-slate-900 whitespace-nowrap">${n.driverName}</td>
+              <td class="py-3 px-4 whitespace-nowrap">
+                <span class="px-2.5 py-1 rounded-full text-xs font-extrabold border ${badgeStyle}">
+                  ${n.category}
+                </span>
+              </td>
+              <td class="py-3 px-4 text-slate-700 font-medium">${n.description}</td>
+              <td class="py-3 px-4 text-center whitespace-nowrap">
+                <div class="inline-flex items-center gap-1.5">
+                  <button onclick="openNoteModal(${n.id})" title="Edit Catatan" class="px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-bold transition">
+                    Edit
+                  </button>
+                  <button onclick="deleteNote(${n.id})" title="Hapus Catatan" class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold transition">
+                    Hapus
+                  </button>
+                </div>
+              </td>
+            </tr>
+          `;
+        })
+        .join('');
+    }
+
+    function exportNotesToCSV() {
+      const notes = [...(appState.notes || [])].sort((a, b) => a.day - b.day);
+      const fullPeriod = getPeriodDisplayName();
+      const headers = ['NO', 'TANGGAL', 'BODY', 'NAMA', 'KATEGORI', 'KETERANGAN'];
+      const rows = [headers.join(',')];
+
+      notes.forEach((n, idx) => {
+        const cleanDesc = n.description.replace(/"/g, '""');
+        rows.push([
+          idx + 1,
+          `"${n.day} ${fullPeriod}"`,
+          `"${n.body}"`,
+          `"${n.driverName}"`,
+          `"${n.category}"`,
+          `"${cleanDesc}"`
+        ].join(','));
+      });
+
+      const csvContent = '\uFEFF' + rows.join('\n');
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `Catatan_Personil_Bermasalah_CBU_${fullPeriod.replace(/\s+/g, '_')}.csv`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+      showToast('File CSV Catatan Personil Bermasalah berhasil diunduh!', 'success');
+    }
+
+    /**
+     * ============================================================================
+     * INTERAKSI PENGGUNA: TOMBOL ON/OFF, EDIT JADWAL, EDIT PENGEMUDI & GRUP
+     * ============================================================================
+     */
+    function toggleDriverOnOff(driverId) {
+      const drv = appState.drivers.find((d) => d.id === driverId);
+      if (!drv) return;
+
+      const now = Date.now();
+      const prevDurationMs = now - (drv.statusSince || now);
+      const prevDurationText = formatDuration(prevDurationMs);
+
+      drv.isOn = !drv.isOn;
+      drv.statusSince = now;
+
+      const activeDay = Number(appState.activeDay);
+      const shortPeriod = getPeriodShortName();
+      const assign = getAssignmentDisplay(drv, activeDay);
+      const compliance = checkScheduleCompliance(drv, activeDay);
+
+      appState.logs.unshift({
+        id: now + Math.random(),
+        timestamp: now,
+        driverName: drv.name,
+        body: assign.isWork ? `${assign.label} (Grup ${drv.groupId})` : `Grup ${drv.groupId} (Jadwal Libur)`,
+        newStatus: drv.isOn ? 'ON' : 'OFF',
+        prevDurationText: `${prevDurationText} (${drv.isOn ? 'Libur' : 'Kerja'})`,
+        complianceNote: compliance.isMismatch
+          ? `${compliance.label} (${compliance.detail})`
+          : `✅ Sesuai Jadwal Tgl ${activeDay} ${shortPeriod}`
+      });
+
+      if (appState.logs.length > 150) appState.logs.pop();
+
+      saveState();
+      renderAll();
+
+      if (compliance.isMismatch) {
+        showToast(`⚠️ PERHATIAN: ${drv.name} diubah ke ${drv.isOn ? 'ON' : 'OFF'}, tetapi ${compliance.detail}!`, 'error');
+      } else {
+        showToast(`${drv.name} sekarang ${drv.isOn ? 'ON (Mulai Bekerja)' : 'OFF (Mulai Libur)'}. Timer direset ke 00j 00m 00d.`, 'success');
+      }
+    }
+
+    function cycleDaySchedule(driverId, day) {
+      const drv = appState.drivers.find((d) => d.id === driverId);
+      if (!drv) return;
+      const order = ['B1', 'B2', 'L'];
+      const current = drv.schedule[day] || 'L';
+      const next = order[(order.indexOf(current) + 1) % order.length];
+      drv.schedule[day] = next;
+      saveState();
+      renderAll();
+    }
+
+    function updateGroupBus(groupId, field, newVal) {
+      const clean = newVal.trim().toUpperCase();
+      if (!clean) return;
+      const grp = appState.groups.find((g) => g.id === groupId);
+      if (grp) {
+        grp[field] = clean;
+        saveState();
+        renderAll();
+        showToast(`Nomor Body ${grp.name} diperbarui menjadi ${clean}.`, 'success');
+      }
+    }
+
+    function quickRenameDriver(driverId, newNameRaw) {
+      const clean = newNameRaw.trim().toUpperCase();
+      if (!clean) return;
+      const drv = appState.drivers.find((d) => d.id === driverId);
+      if (drv) {
+        drv.name = clean;
+        saveState();
+        renderAll();
+        showToast(`Nama pengemudi diperbarui menjadi ${clean}.`, 'success');
+      }
+    }
+
+    function syncToggleWithSchedule() {
+      const day = Number(appState.activeDay);
+      const shortPeriod = getPeriodShortName();
+      const now = Date.now();
+      let changedCount = 0;
+
+      appState.drivers.forEach((drv) => {
+        const assign = getAssignmentDisplay(drv, day);
+        const shouldBeOn = assign.isWork && assign.busIsOn;
+        if (drv.isOn !== shouldBeOn) {
+          drv.isOn = shouldBeOn;
+          drv.statusSince = now;
+          changedCount++;
+        }
+      });
+
+      saveState();
+      renderAll();
+      showToast(`Berhasil menyinkronkan ${changedCount} pengemudi sesuai jadwal & status ON/OFF bis Tanggal ${day} ${shortPeriod}.`, 'success');
+    }
+
+    /**
+     * ============================================================================
+     * MODAL EDIT PENGEMUDI
+     * ============================================================================
+     */
+    function toLocalDatetimeInput(ts) {
+      const d = new Date(ts || Date.now());
+      const pad = (n) => String(n).padStart(2, '0');
+      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    }
+
+    function populateGroupDropdownInModal(selectedGroupId) {
+      const sel = document.getElementById('editDriverGroup');
+      sel.innerHTML = '';
+      appState.groups.forEach((grp) => {
+        const opt = document.createElement('option');
+        opt.value = grp.id;
+        opt.textContent = `${grp.name} (${grp.bus1} & ${grp.bus2})`;
+        if (grp.id === Number(selectedGroupId)) opt.selected = true;
+        sel.appendChild(opt);
+      });
+    }
+
+    function openEditDriverModal(driverId) {
+      const drv = appState.drivers.find((d) => d.id === driverId);
+      if (!drv) return;
+
+      document.getElementById('driverModalTitle').textContent = `Edit Pengemudi: ${drv.name}`;
+      document.getElementById('editDriverId').value = drv.id;
+      document.getElementById('editDriverName').value = drv.name;
+      populateGroupDropdownInModal(drv.groupId);
+      document.getElementById('editDriverRole').value = drv.roleIndex;
+      document.getElementById('editDriverIsOn').value = String(drv.isOn);
+      document.getElementById('editDriverStatusSince').value = toLocalDatetimeInput(drv.statusSince);
+
+      const modal = document.getElementById('driverModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeDriverModal() {
+      const modal = document.getElementById('driverModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function saveDriverForm(e) {
+      e.preventDefault();
+      const idVal = Number(document.getElementById('editDriverId').value);
+      const name = document.getElementById('editDriverName').value.trim().toUpperCase();
+      const groupId = Number(document.getElementById('editDriverGroup').value);
+      const roleIndex = Number(document.getElementById('editDriverRole').value);
+      const isOn = document.getElementById('editDriverIsOn').value === 'true';
+      const sinceVal = document.getElementById('editDriverStatusSince').value;
+      const statusSince = sinceVal ? new Date(sinceVal).getTime() : Date.now();
+
+      if (!name) return;
+
+      const drv = appState.drivers.find((d) => d.id === idVal);
+      if (drv) {
+        const roleChanged = drv.roleIndex !== roleIndex;
+        drv.name = name;
+        drv.groupId = groupId;
+        drv.roleIndex = roleIndex;
+        drv.isOn = isOn;
+        drv.statusSince = statusSince;
+        if (roleChanged) {
+          drv.schedule = generateRotation2Bis3Orang(roleIndex, 31);
+        }
+        showToast(`Data pengemudi ${name} berhasil diperbarui.`, 'success');
+      }
+
+      saveState();
+      closeDriverModal();
+      renderAll();
+    }
+
+    /**
+     * ============================================================================
+     * GENERATE ULANG ROTASI 12K-6L, RESET DEFAULT, EKSPOR CSV, & TAB SWITCHING
+     * ============================================================================
+     */
+    function confirmGenerateRotation() {
+      const periodName = getPeriodDisplayName();
+      const daysCount = getDaysInMonth(appState.scheduleYear, appState.scheduleMonth);
+      openConfirmModal(
+        'Reset Jadwal Rotasi (12 Kerja - 6 Libur)',
+        `Sistem akan menyusun ulang jadwal ${periodName} (Tgl 1–${daysCount}) untuk seluruh 8 grup (2 Bis 3 Orang) sesuai siklus 6 hari Bis 1 + 6 hari Bis 2 + 6 hari Libur. Lanjutkan?`,
+        () => {
+          appState.drivers.forEach((drv) => {
+            drv.schedule = generateRotation2Bis3Orang(drv.roleIndex, 31);
+          });
+          saveState();
+          renderAll();
+          showToast(`Jadwal ${periodName} berhasil disusun ulang dengan pola 2 Bis 3 Orang (12K-6L)!`, 'success');
+        }
+      );
+    }
+
+    function confirmResetDefaultAll() {
+      openConfirmModal(
+        'Kembalikan Data Awal',
+        'Seluruh nama pengemudi, status ON/OFF body bis, dan jadwal akan dikembalikan ke data awal. Lanjutkan?',
+        () => {
+          appState = createDefaultState();
+          saveState();
+          syncPeriodUI();
+          renderAll();
+          showToast('Data berhasil dikembalikan ke pengaturan awal.', 'info');
+        }
+      );
+    }
+
+    function clearLogs() {
+      appState.logs = [];
+      saveState();
+      renderLogs();
+      showToast('Riwayat log ON/OFF telah dibersihkan.', 'info');
+    }
+
+    function exportToCSV() {
+      const daysCount = getDaysInMonth(appState.scheduleYear, appState.scheduleMonth);
+      const shortMonth = MONTH_SHORT_ID[Number(appState.scheduleMonth)] || 'Bln';
+      const fullPeriod = getPeriodDisplayName();
+
+      const headers = ['NO', 'PERIODE', 'GRUP', 'PASANGAN 2 BIS & STATUS UNIT', 'KETERANGAN & TGL TIDAK OPERASI BIS', 'NAMA PENGEMUDI', 'STATUS SOPIR', 'DURASI BERJALAN'];
+      for (let d = 1; d <= daysCount; d++) headers.push(`${d}-${shortMonth}`);
+      headers.push('TOTAL KERJA', 'TOTAL LIBUR', 'CATATAN PERSONIL BERMASALAH');
+
+      const now = Date.now();
+      const rows = [headers.join(',')];
+
+      const sortedDrivers = [...appState.drivers].sort((a, b) =>
+        a.groupId !== b.groupId ? a.groupId - b.groupId : a.roleIndex - b.roleIndex
+      );
+
+      sortedDrivers.forEach((drv) => {
+        const grp = getGroupById(drv.groupId);
+        const bus1Status = grp.bus1On !== false ? 'ON' : 'OFF';
+        const bus2Status = grp.bus2On !== false ? 'ON' : 'OFF';
+        const repairInfo = [];
+        if (grp.bus1On === false) {
+          const r1 = formatBusOffRangeText(grp.bus1OffStart, grp.bus1OffEnd);
+          repairInfo.push(`${grp.bus1} OFF${r1 ? ' (' + r1 + ')' : ''}: ${grp.bus1Note || 'Perbaikan'}`);
+        }
+        if (grp.bus2On === false) {
+          const r2 = formatBusOffRangeText(grp.bus2OffStart, grp.bus2OffEnd);
+          repairInfo.push(`${grp.bus2} OFF${r2 ? ' (' + r2 + ')' : ''}: ${grp.bus2Note || 'Perbaikan'}`);
+        }
+
+        let totK = 0;
+        let totL = 0;
+        const dayVals = [];
+        for (let d = 1; d <= daysCount; d++) {
+          const assign = getAssignmentDisplay(drv, d);
+          if (assign.isWork) totK++;
+          else totL++;
+          dayVals.push(assign.isWork && !assign.busIsOn ? `${assign.label} (OFF)` : assign.label);
+        }
+        const dur = formatDuration(now - (drv.statusSince || now));
+        const drvNotesText = (appState.notes || [])
+          .filter((n) => Number(n.driverId) === drv.id)
+          .map((n) => `[Tgl ${n.day} - ${n.category}] ${n.description}`)
+          .join(' | ')
+          .replace(/"/g, '""');
+
+        const row = [
+          drv.id,
+          `"${fullPeriod}"`,
+          `"${grp.name}"`,
+          `"${grp.bus1} (${bus1Status}) & ${grp.bus2} (${bus2Status})"`,
+          `"${repairInfo.join(' | ').replace(/"/g, '""')}"`,
+          `"${drv.name}"`,
+          drv.isOn ? 'ON (KERJA)' : 'OFF (LIBUR)',
+          `"${dur}"`,
+          ...dayVals,
+          totK,
+          totL,
+          `"${drvNotesText}"`
+        ];
+        rows.push(row.join(','));
+      });
+
+      const csvContent = '\uFEFF' + rows.join('\n');
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `Jadwal_Pengemudi_Bis_CBU_2Bis3Orang_${fullPeriod.replace(/\s+/g, '_')}.csv`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+      showToast(`File CSV Jadwal ${fullPeriod} berhasil diunduh!`, 'success');
+    }
+
+    function switchTab(tabName) {
+      const tabs = ['matrix', 'monitoring', 'archive', 'master', 'notes', 'logs'];
+      tabs.forEach((t) => {
+        const viewEl = document.getElementById(`view${t.charAt(0).toUpperCase() + t.slice(1)}`);
+        const btnEl = document.getElementById(`tabBtn${t.charAt(0).toUpperCase() + t.slice(1)}`);
+        if (!viewEl || !btnEl) return;
+        if (t === tabName) {
+          viewEl.classList.remove('hidden');
+          btnEl.className = 'px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold transition bg-white text-blue-700 shadow-sm flex items-center gap-1.5';
+        } else {
+          viewEl.classList.add('hidden');
+          btnEl.className = 'px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition text-slate-600 hover:text-slate-900 flex items-center gap-1.5';
+        }
+      });
+
+      const matrixToolbar = document.getElementById('matrixToolbar');
+      if (tabName === 'matrix') matrixToolbar.classList.remove('hidden');
+      else matrixToolbar.classList.add('hidden');
+    }
+
+    /**
+     * ============================================================================
+     * MODAL KONFIRMASI & TOAST NOTIFIKASI
+     * ============================================================================
+     */
+    let pendingConfirmCallback = null;
+
+    function openConfirmModal(title, text, onConfirm) {
+      document.getElementById('confirmModalTitle').textContent = title;
+      document.getElementById('confirmModalText').textContent = text;
+      pendingConfirmCallback = onConfirm;
+
+      const btn = document.getElementById('confirmModalActionBtn');
+      btn.onclick = () => {
+        closeConfirmModal();
+        if (pendingConfirmCallback) pendingConfirmCallback();
+      };
+
+      const m = document.getElementById('confirmModal');
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+    }
+
+    function closeConfirmModal() {
+      const m = document.getElementById('confirmModal');
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    }
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toastContainer');
+      const toast = document.createElement('div');
+      let bg = 'bg-slate-900 text-white border-slate-700';
+      if (type === 'success') bg = 'bg-emerald-700 text-white border-emerald-500';
+      if (type === 'error') bg = 'bg-red-600 text-white border-red-400';
+
+      toast.className = `pointer-events-auto px-4 py-3 rounded-xl shadow-xl border text-xs sm:text-sm font-semibold max-w-sm transition-all duration-300 transform translate-y-2 opacity-0 ${bg}`;
+      toast.textContent = message;
+      container.appendChild(toast);
+
+      requestAnimationFrame(() => {
+        toast.classList.remove('translate-y-2', 'opacity-0');
+      });
+
+      setTimeout(() => {
+        toast.classList.add('opacity-0', 'translate-y-2');
+        setTimeout(() => toast.remove(), 300);
+      }, 3800);
+    }
+
+    /**
+     * ============================================================================
+     * REAL-TIME TICKER SETIAP 1 DETIK
+     * ============================================================================
+     */
+    function startLiveTicker() {
+      setInterval(() => {
+        const now = Date.now();
+        const clockEl = document.getElementById('liveClock');
+        if (clockEl) {
+          clockEl.textContent = new Date(now).toLocaleTimeString('id-ID', {
+            hour: '2-digit',
+            minute: '2-digit',
+            second: '2-digit'
+          }) + ' WIB';
+        }
+
+        appState.drivers.forEach((drv) => {
+          const timerEl = document.getElementById(`timer-driver-${drv.id}`);
+          if (timerEl) {
+            timerEl.textContent = formatDuration(now - (drv.statusSince || now));
+          }
+        });
+      }, 1000);
+    }
+
+    // Boot Application
+    window.addEventListener('DOMContentLoaded', () => {
+      initAppState();
+      syncPeriodUI();
+      renderAll();
+      startLiveTicker();
+    });
+  </script>
+</body>
+</html>
